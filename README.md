@@ -103,6 +103,7 @@ to confirm that you understand this.
 
 - Use a **VPN or Tor** while scanning. Your IP address can often be linked to your real identity.
 - Best: point Keyhole at **your own** mempool or Electrum server (Umbrel, Start9, your own node).
+  See [Your own node](#your-own-node-umbrel-or-start9).
 
 ## Backends
 
@@ -129,6 +130,39 @@ SOCKS5 proxy, so the server never sees your IP address:
 This only covers Electrum through the bridge. The hosted site has no bridge; to use Tor there, or for
 mempool / Esplora lookups, open Keyhole in Tor Browser.
 
+### Your own node: Umbrel or Start9
+
+The best setup: your own node answers the lookups, so no outside server learns your addresses.
+Umbrel and Start9 both run **electrs**, which speaks plain TCP on port **50001** with no SSL.
+
+The hosted site can't reach it, because browsers can't open TCP connections. Run Keyhole on your
+computer instead (see [Run it yourself](#run-it-yourself)).
+
+1. **Find your node's address.**
+   - **Umbrel:** open the Electrs app. It shows a Tor address (a long `….onion` name) and port
+     `50001`. On the same home network you can also use `umbrel.local`.
+   - **Start9:** open the electrs service and find its Tor address (`….onion`) under its
+     interfaces or properties. The port is `50001`.
+2. **For a `.onion` address, start Tor.** Either open Tor Browser and keep it running, or run the
+   Tor service (`brew install tor && brew services start tor` on macOS). Skip this for `umbrel.local`.
+3. **Start Keyhole.** With the Tor service, run `npm run dev`. With Tor Browser instead, run
+   `KEYHOLE_TOR_PROXY=127.0.0.1:9150 npm run dev`.
+4. **Open http://localhost:5199 → Settings → Electrum**, and enter the address exactly as the node
+   shows it, plus the port, with **no prefix** and **TLS off**:
+
+   | Node | Server | TLS |
+   | --- | --- | --- |
+   | Umbrel or Start9, over Tor | `youraddress.onion:50001` | off |
+   | Umbrel, same home network | `umbrel.local:50001` | off |
+
+   Don't type `tcp://`, `http://` or `wss://` in front. (`tcp://` and `ssl://` are accepted and set
+   TLS for you, but `wss://` is a different protocol that electrs doesn't speak.) With TLS on, a
+   port-50001 electrs server won't answer.
+
+If the scan fails at once with "Tor proxy 127.0.0.1:9050", Tor isn't running, or you're using Tor
+Browser without `KEYHOLE_TOR_PROXY=127.0.0.1:9150`. Connections over Tor take a few seconds to
+open, so the first lookups are slow.
+
 Public Electrum servers that were checked to work when running locally:
 
 | Network | Servers |
@@ -144,7 +178,7 @@ Public Electrum servers that were checked to work when running locally:
 Requires Node.js 22.12 or newer (CI uses Node 24).
 
 ```bash
-git clone https://github.com/callebtc/keyhole.git
+git clone https://github.com/vishoo7/keyhole.git
 cd keyhole
 npm install
 npm run dev        # http://localhost:5199, with the Electrum bridge

@@ -220,8 +220,8 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                       />
                       <Check
                         on={electrum.tls}
-                        disabled={/^wss?:\/\//i.test(electrum.server)}
-                        title="Use the server's SSL/TLS port (usually 50002)"
+                        disabled={/^(wss?|tcp|ssl|tls):\/\/|:\d+:[ts]$/i.test(electrum.server.trim())}
+                        title="Use the server's SSL/TLS port (usually 50002). Off for plain TCP (usually 50001), such as electrs on Umbrel or Start9."
                         onChange={(tls) => setElectrum({ tls })}
                       >
                         TLS

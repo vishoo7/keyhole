@@ -20,18 +20,44 @@ export interface ElectrumTarget {
   tls: boolean;
 }
 
+/**
+ * Reads an Electrum server address the way people copy it: host:port, with an optional tcp:// or
+ * ssl:// (tls://) prefix, or Electrum's host:port:t / host:port:s suffix. A prefix or suffix sets TLS
+ * and overrides the toggle.
+ */
+export function parseElectrumServer(server: string, tls: boolean): { host: string; port: string; tls: boolean } {
+  let s = server.trim();
+  const pre = s.match(/^(tcp|ssl|tls):\/\//i);
+  if (pre) {
+    tls = pre[1].toLowerCase() !== 'tcp';
+    s = s.slice(pre[0].length);
+  }
+  const suf = s.match(/:(\d+):([ts])$/i);
+  if (suf) {
+    tls = suf[2].toLowerCase() === 's';
+    s = s.slice(0, -2);
+  }
+  s = s.replace(/\/+$/, '');
+  const m = s.match(/^\[?([a-zA-Z0-9.\-:]+?)\]?:(\d+)$/);
+  if (!m) {
+    throw new BackendError(
+      'Electrum server must look like host:port, for example electrum.blockstream.info:50002 or youraddress.onion:50001',
+    );
+  }
+  return { host: m[1], port: m[2], tls };
+}
+
 /** Builds the WebSocket URL: direct for ws(s):// servers, otherwise through the local TCP bridge. */
 export function electrumSocketUrl(t: ElectrumTarget): string {
   if (isDirectElectrum(t.server)) return t.server.trim();
   if (!HAS_ELECTRUM_BRIDGE) {
     throw new BackendError(
-      'This hosted version can only reach Electrum servers with a wss:// address. Use one of those, switch to mempool / Esplora, or run Keyhole locally to use host:port servers.',
+      'This hosted version can only reach Electrum servers with a wss:// address. Use one of those, switch to mempool / Esplora, or run Keyhole locally to use host:port servers, including .onion addresses.',
     );
   }
-  const m = t.server.trim().match(/^\[?([^\]]+?)\]?:(\d+)$/);
-  if (!m) throw new BackendError('Electrum server must look like host:port (e.g. electrum.blockstream.info:50002)');
+  const { host, port, tls } = parseElectrumServer(t.server, t.tls);
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const q = new URLSearchParams({ host: m[1], port: m[2], tls: t.tls ? '1' : '0' });
+  const q = new URLSearchParams({ host, port, tls: tls ? '1' : '0' });
   return `${proto}://${location.host}/electrum?${q}`;
 }
 
