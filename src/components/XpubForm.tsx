@@ -59,7 +59,18 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
     else scan();
   };
 
-  const facts: { label?: string; value: string; mono?: boolean; title?: string }[] = x
+  const facts: { label?: string; value: string; mono?: boolean; title?: string }[] = x?.multisig
+    ? [
+        { value: `${x.prefix} · ${x.family === 'main' ? 'mainnet' : 'test network'}` },
+        { label: 'type', value: `${SCRIPT_TYPES[x.multisig.scriptType].label}, ${x.multisig.sorted ? 'sortedmulti' : 'multi'}` },
+        {
+          label: 'cosigners',
+          value: x.multisig.cosigners.map((c) => c.originFingerprint ?? c.fingerprint).join(' · '),
+          mono: true,
+          title: 'Master key fingerprints from the descriptor, as your wallet shows them for each keystore.',
+        },
+      ]
+    : x
     ? [
         { value: `${x.prefix} · ${x.family === 'main' ? 'mainnet' : 'test network'}` },
         { label: 'origin', value: describeOrigin(x, net.coinType), mono: true },

@@ -1,4 +1,16 @@
-export type ScriptType = 'p2pk' | 'p2pkh' | 'p2sh-p2wpkh' | 'p2wpkh' | 'p2tr' | 'p2pk-u' | 'p2pkh-u';
+export type ScriptType =
+  | 'p2pk'
+  | 'p2pkh'
+  | 'p2sh-p2wpkh'
+  | 'p2wpkh'
+  | 'p2tr'
+  | 'p2pk-u'
+  | 'p2pkh-u'
+  | 'p2wsh-multi'
+  | 'p2sh-p2wsh-multi'
+  | 'p2sh-multi';
+
+export type MultisigScriptType = Extract<ScriptType, `${string}-multi`>;
 
 export interface ScriptTypeDef {
   id: ScriptType;
@@ -13,6 +25,8 @@ export interface ScriptTypeDef {
   exposure: 'output' | 'spend';
   description: string;
   advanced?: boolean;
+  /** built from every cosigner key of a multisig descriptor; never offered for single-key scans */
+  multisig?: boolean;
 }
 
 export const SCRIPT_TYPES: Record<ScriptType, ScriptTypeDef> = {
@@ -74,6 +88,36 @@ export const SCRIPT_TYPES: Record<ScriptType, ScriptTypeDef> = {
     description: 'Legacy address hashed from the uncompressed key (very old wallets).',
     advanced: true,
   },
+  'p2wsh-multi': {
+    id: 'p2wsh-multi',
+    label: 'Native SegWit multisig',
+    short: 'P2WSH',
+    bip: 'BIP48',
+    exposure: 'spend',
+    description: 'Multisig addresses starting with bc1q / tb1q (longer than single-key ones). Only a hash of the script is on-chain until the first spend reveals every cosigner key.',
+    multisig: true,
+  },
+  'p2sh-p2wsh-multi': {
+    id: 'p2sh-p2wsh-multi',
+    label: 'Nested SegWit multisig',
+    short: 'P2SH-P2WSH',
+    bip: 'BIP48',
+    exposure: 'spend',
+    description: 'Multisig addresses starting with 3 / 2. The first spend reveals every cosigner key.',
+    multisig: true,
+  },
+  'p2sh-multi': {
+    id: 'p2sh-multi',
+    label: 'Legacy multisig',
+    short: 'P2SH',
+    bip: 'BIP45',
+    exposure: 'spend',
+    description: 'Legacy multisig addresses starting with 3 / 2. The first spend reveals every cosigner key.',
+    multisig: true,
+  },
 };
+
+/** Multisig types come from the pasted descriptor, so they are not in SCRIPT_ORDER. */
+export const isMultisigType = (t: ScriptType): t is MultisigScriptType => SCRIPT_TYPES[t].multisig === true;
 
 export const SCRIPT_ORDER: ScriptType[] = ['p2wpkh', 'p2tr', 'p2sh-p2wpkh', 'p2pkh', 'p2pk', 'p2pkh-u', 'p2pk-u'];

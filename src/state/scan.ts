@@ -220,10 +220,14 @@ export function startScan(input: string) {
     );
   }
   abort?.abort();
-  deriver = new Deriver(xpub.hdkey, net.btc);
+  const ms = xpub.multisig;
+  deriver = ms ? new Deriver(ms.cosigners.map((c) => c.hdkey), net.btc, ms) : new Deriver(xpub.hdkey, net.btc);
 
-  // Put the script type the key's prefix points at first so its results show up first.
-  const types = [...settings.scriptTypes].sort((a, b) => Number(b === xpub.hint) - Number(a === xpub.hint));
+  // A multisig descriptor fixes the script type. Otherwise put the type the key's prefix points at
+  // first so its results show up first.
+  const types = ms
+    ? [ms.scriptType]
+    : [...settings.scriptTypes].sort((a, b) => Number(b === xpub.hint) - Number(a === xpub.hint));
   const branches: Record<string, BranchState> = {};
   const order: string[] = [];
   for (const spec of specsFor(types, settings.paths)) {
@@ -259,7 +263,8 @@ export function continueScan(opts: ContinueOptions) {
   const gap = clampGap(opts.gap);
   const branches = { ...s.branches };
   const order = [...s.branchOrder];
-  for (const spec of specsFor(opts.scriptTypes, opts.templates)) {
+  const types = s.xpub.multisig ? [s.xpub.multisig.scriptType] : opts.scriptTypes;
+  for (const spec of specsFor(types, opts.templates)) {
     const id = branchId(spec);
     if (!branches[id]) {
       branches[id] = newBranch(spec);

@@ -69,7 +69,26 @@ export function analyze(a: DerivedAddress, s: AddressStats, opts: AnalysisOption
       : 'Received once and spent. Its public key is on-chain but nothing is left behind it. Don\'t receive to this address again.';
   }
 
+  if (def.multisig) {
+    headline = forMultisig(headline);
+    detail = forMultisig(detail);
+  }
   return { reused, keyRevealed, revealedBy, risk, headline, detail };
+}
+
+/** A multisig address hides, and its first spend reveals, every cosigner key at once. */
+const MULTISIG_WORDING: [string, string][] = [
+  ['Funds behind a revealed public key', 'Funds behind revealed cosigner keys'],
+  ['which published its public key', 'which published every cosigner’s public key'],
+  ['Its public key is not on-chain yet, but the first spend reveals it.', 'Its cosigners’ public keys are not on-chain yet, but the first spend reveals all of them.'],
+  ['so its public key is on-chain', 'so its cosigners’ public keys are on-chain'],
+  ['the public key is still hidden behind a hash', 'the cosigners’ public keys are still hidden behind a hash'],
+  ['Its public key is on-chain but nothing is left behind it.', 'Its cosigners’ public keys are on-chain but nothing is left behind them.'],
+];
+
+function forMultisig(text: string): string {
+  for (const [from, to] of MULTISIG_WORDING) text = text.replace(from, to);
+  return text;
 }
 
 export const RISK_ORDER: Record<Risk, number> = { danger: 0, latent: 1, reused: 2, clean: 3 };

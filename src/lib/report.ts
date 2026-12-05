@@ -138,7 +138,15 @@ export function toMarkdown(i: ReportInput): string {
   L.push(`# Keyhole report: exposed public keys and address reuse`, '');
   L.push(`**${v.title}.** ${v.body}`, '');
   L.push(`| | |`, `|---|---|`);
-  L.push(`| Key | \`${i.xpub.prefix}…${i.xpub.key.slice(-8)}\` (fingerprint ${i.xpub.fingerprint}) |`);
+  const ms = i.xpub.multisig;
+  if (ms) {
+    L.push(`| Wallet | ${ms.m}-of-${ms.cosigners.length} ${ms.sorted ? 'sortedmulti' : 'multi'}, ${SCRIPT_TYPES[ms.scriptType].label} (wallet id ${i.xpub.fingerprint}) |`);
+    ms.cosigners.forEach((c, k) =>
+      L.push(`| Cosigner ${k + 1} | \`${c.prefix}…${c.key.slice(-8)}\`${c.originFingerprint ? ` (master fingerprint ${c.originFingerprint})` : ''} |`),
+    );
+  } else {
+    L.push(`| Key | \`${i.xpub.prefix}…${i.xpub.key.slice(-8)}\` (fingerprint ${i.xpub.fingerprint}) |`);
+  }
   L.push(`| Network | ${net.label} |`);
   L.push(`| Backend | ${i.backendLabel} |`);
   L.push(`| Gap limit | ${i.gap} |`);
@@ -199,7 +207,16 @@ export function toJSON(i: ReportInput): string {
       network: i.network,
       backend: i.backendLabel,
       gap: i.gap,
-      key: { prefix: i.xpub.prefix, fingerprint: i.xpub.fingerprint, origin: i.xpub.originPath },
+      key: i.xpub.multisig
+        ? {
+            multisig: true,
+            threshold: i.xpub.multisig.m,
+            sorted: i.xpub.multisig.sorted,
+            scriptType: i.xpub.multisig.scriptType,
+            walletId: i.xpub.fingerprint,
+            cosigners: i.xpub.multisig.cosigners.map((c) => ({ fingerprint: c.originFingerprint, origin: c.originPath })),
+          }
+        : { prefix: i.xpub.prefix, fingerprint: i.xpub.fingerprint, origin: i.xpub.originPath },
       verdict: verdict(i.summary),
       summary: i.summary,
       branches: i.branches.map((b) => ({ ...b, path: templateOf(b.spec.prefix) })),
@@ -211,7 +228,9 @@ export function toJSON(i: ReportInput): string {
         stats: r.stats,
         keyRevealed: r.analysis.keyRevealed,
         revealedBy: r.analysis.revealedBy,
-        publicKey: r.publicKey,
+        publicKey: r.publicKeys ? undefined : r.publicKey,
+        publicKeys: r.publicKeys,
+        multisigScript: r.multisigScript,
         taprootOutputKey: r.taprootOutputKey,
       })),
     },

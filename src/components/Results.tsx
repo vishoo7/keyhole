@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { Virtuoso } from 'react-virtuoso';
 import type { Risk } from '../lib/analysis';
@@ -122,7 +122,7 @@ const AddressRow = memo(function AddressRow({ row: r, open, onToggle }: { row: R
   const network = useScan((s) => s.network);
   const def = SCRIPT_TYPES[r.scriptType];
   const explorer = NETWORKS[network].explorer;
-  const exposed = r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKey;
+  const exposed = r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKeys ? r.publicKeys.join('\n') : r.publicKey;
   const link = r.hasAddressFormat ? `${explorer}/address/${r.address}` : null;
 
   return (
@@ -158,7 +158,9 @@ const AddressRow = memo(function AddressRow({ row: r, open, onToggle }: { row: R
         </span>
         <span className="row-actions">
           <CopyButton value={r.address} label={r.hasAddressFormat ? 'Copy address' : 'Copy script key'} />
-          {r.analysis.keyRevealed && <CopyButton value={exposed} label="Copy public key" icon="key" />}
+          {r.analysis.keyRevealed && (
+            <CopyButton value={exposed} label={r.publicKeys ? 'Copy cosigner public keys' : 'Copy public key'} icon="key" />
+          )}
           <Icon.chevron />
         </span>
       </div>
@@ -205,9 +207,26 @@ function RowDetail({
             <CopyButton value={r.address} label="Copy address" />
           </>
         )}
-        <dt>{r.scriptType === 'p2tr' ? 'Internal key' : 'Public key'}</dt>
-        <dd className="mono">{r.scriptType === 'p2tr' ? r.taprootInternalKey : r.publicKey}</dd>
-        <CopyButton value={r.scriptType === 'p2tr' ? r.taprootInternalKey! : r.publicKey} label="Copy public key" icon="key" />
+        {r.publicKeys ? (
+          <>
+            {r.publicKeys.map((k, i) => (
+              <Fragment key={k}>
+                <dt>{`Cosigner key ${i + 1}`}</dt>
+                <dd className="mono">{k}</dd>
+                <CopyButton value={k} label={`Copy cosigner key ${i + 1}`} icon="key" />
+              </Fragment>
+            ))}
+            <dt>Multisig script</dt>
+            <dd className="mono">{r.multisigScript}</dd>
+            <CopyButton value={r.multisigScript!} label="Copy multisig script" />
+          </>
+        ) : (
+          <>
+            <dt>{r.scriptType === 'p2tr' ? 'Internal key' : 'Public key'}</dt>
+            <dd className="mono">{r.scriptType === 'p2tr' ? r.taprootInternalKey : r.publicKey}</dd>
+            <CopyButton value={r.scriptType === 'p2tr' ? r.taprootInternalKey! : r.publicKey} label="Copy public key" icon="key" />
+          </>
+        )}
         {r.scriptType === 'p2tr' && (
           <>
             <dt>Output key (on-chain)</dt>
@@ -218,13 +237,15 @@ function RowDetail({
         <dt>scriptPubKey</dt>
         <dd className="mono">{r.scriptPubKey}</dd>
         <CopyButton value={r.scriptPubKey} label="Copy script" />
-        <dt>Key on-chain</dt>
+        <dt>{r.publicKeys ? 'Keys on-chain' : 'Key on-chain'}</dt>
         <dd>
           {r.analysis.revealedBy === 'output'
             ? 'Yes — part of the output script'
             : r.analysis.revealedBy === 'spend'
-              ? `Yes — revealed by ${pluralize(r.stats.spentTxoCount, 'spend')}`
-              : 'No — only its hash is public'}
+              ? `Yes — ${r.publicKeys ? 'all of them, ' : ''}revealed by ${pluralize(r.stats.spentTxoCount, 'spend')}`
+              : r.publicKeys
+                ? 'No — only a hash of the multisig script is public'
+                : 'No — only its hash is public'}
         </dd>
         <span />
         <dt>Activity</dt>

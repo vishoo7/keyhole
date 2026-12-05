@@ -2,9 +2,9 @@ import { HDKey } from '@scure/bip32';
 import { hex } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { p2pk, p2pkh, p2sh, p2tr, p2wpkh } from '@scure/btc-signer';
+import { _sortPubkeys, p2ms, p2pk, p2pkh, p2sh, p2tr, p2wpkh, p2wsh } from '@scure/btc-signer';
 import type { BTC_NETWORK } from './networks';
-import type { ScriptType } from './scriptTypes';
+import { isMultisigType, type MultisigScriptType, type ScriptType } from './scriptTypes';
 
 export interface DerivedAddress {
   scriptType: ScriptType;
@@ -19,27 +19,47 @@ export interface DerivedAddress {
   esploraScripthash: string;
   /** byte-reversed sha256(script) as used by Electrum */
   electrumScripthash: string;
-  /** compressed (or uncompressed, for the -u variants) ECDSA public key that unlocks the output */
+  /**
+   * compressed (or uncompressed, for the -u variants) ECDSA public key that unlocks the output;
+   * for multisig, every cosigner key in script order, separated by spaces
+   */
   publicKey: string;
+  /** multisig only: cosigner keys in the order the script lists them */
+  publicKeys?: string[];
+  /** multisig only: the multisig script, published as the witness or redeem script on the first spend */
+  multisigScript?: string;
   /** Taproot only: x-only output key that appears in the address */
   taprootOutputKey?: string;
   /** Taproot only: x-only internal key (BIP86, no script tree) */
   taprootInternalKey?: string;
 }
 
-/** Derives a non-hardened child chain from the xpub, caching intermediate keys. */
+export interface MultisigSpec {
+  m: number;
+  /** sortedmulti: order keys by BIP67 */
+  sorted: boolean;
+}
+
+/**
+ * Derives addresses below one xpub, or below every cosigner xpub of a multisig wallet,
+ * caching intermediate chain keys.
+ */
 export class Deriver {
+  private roots: HDKey[];
   private cache = new Map<string, HDKey>();
   constructor(
-    private root: HDKey,
+    root: HDKey | HDKey[],
     private net: BTC_NETWORK,
-  ) {}
+    private multisig?: MultisigSpec,
+  ) {
+    this.roots = Array.isArray(root) ? root : [root];
+  }
 
-  chainKey(prefix: number[]): HDKey {
-    const id = prefix.join('/');
+  chainKey(prefix: number[], cosigner = 0): HDKey {
+    const id = cosigner + ':' + prefix.join('/');
     let k = this.cache.get(id);
     if (!k) {
-      k = this.root;
+      k = this.roots[cosigner];
       for (const i of prefix) k = k.deriveChild(i);
       this.cache.set(id, k);
     }
@@ -47,15 +67,48 @@ export class Deriver {
   }
 
   derive(scriptType: ScriptType, prefix: number[], index: number): DerivedAddress {
-    const child = this.chainKey(prefix).deriveChild(index);
-    const pub = child.publicKey!;
     const path = [...prefix, index].join('/');
-    return buildAddress(scriptType, pub, this.net, path, index);
+    if (isMultisigType(scriptType)) {
+      if (!this.multisig) throw new Error(`${scriptType} needs a multisig descriptor`);
+      const pubs = this.roots.map((_, i) => this.chainKey(prefix, i).deriveChild(index).publicKey!);
+      return buildMultisigAddress(scriptType, this.multisig, pubs, this.net, path, index);
+    }
+    const child = this.chainKey(prefix).deriveChild(index);
+    return buildAddress(scriptType, child.publicKey!, this.net, path, index);
   }
 }
 
+export function buildMultisigAddress(
+  scriptType: MultisigScriptType,
+  spec: MultisigSpec,
+  pubs: Uint8Array[],
+  net: BTC_NETWORK,
+  path: string,
+  index: number,
+): DerivedAddress {
+  const ordered = spec.sorted ? _sortPubkeys(pubs) : pubs;
+  const ms = p2ms(spec.m, ordered);
+  const p =
+    scriptType === 'p2wsh-multi' ? p2wsh(ms, net) : scriptType === 'p2sh-p2wsh-multi' ? p2sh(p2wsh(ms, net), net) : p2sh(ms, net);
+  const h = sha256(p.script);
+  const publicKeys = ordered.map((k) => hex.encode(k));
+  return {
+    scriptType,
+    path,
+    index,
+    address: p.address!,
+    hasAddressFormat: true,
+    scriptPubKey: hex.encode(p.script),
+    esploraScripthash: hex.encode(h),
+    electrumScripthash: hex.encode(h.slice().reverse()),
+    publicKey: publicKeys.join(' '),
+    publicKeys,
+    multisigScript: hex.encode(ms.script),
+  };
+}
+
 export function buildAddress(
-  scriptType: ScriptType,
+  scriptType: Exclude<ScriptType, MultisigScriptType>,
   compressedPub: Uint8Array,
   net: BTC_NETWORK,
   path: string,

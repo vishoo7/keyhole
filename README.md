@@ -80,6 +80,11 @@ can export it as Markdown, CSV or JSON.
 
 ## Features
 
+- **Multisig:** paste the wallet's descriptor, such as `wsh(sortedmulti(2,[fp/48h/0h/0h/2h]xpub…/<0;1>/*,…))`.
+  Supports `wsh(…)`, `sh(wsh(…))` and `sh(…)` with `multi` or `sortedmulti`, up to 15 keys. Every address
+  is built from all cosigner keys; a spend reveals all of them, so each exposed address lists every
+  cosigner key. In Sparrow the descriptor is on the wallet's Settings tab. A single `Zpub` or cosigner
+  xpub can't find a multisig wallet's addresses. Taproot multisig is not supported yet.
 - **Keys:** xpub, ypub, zpub, tpub, upub, vpub (SLIP-132), and single-key descriptors with key origin
   such as `wpkh([fp/84h/0h/0h]xpub…/0/*)`. Private keys are rejected.
 - **Script types:** P2WPKH (BIP84), P2TR (BIP86), P2SH-P2WPKH (BIP49), P2PKH (BIP44), bare P2PK, plus

@@ -34,7 +34,8 @@ export function ReportDialog({
               <Dialog.Title className="dialog-title">Scan report</Dialog.Title>
               <Dialog.Description className="dialog-desc meta-line">
                 <span>
-                  {input.xpub.prefix} · fingerprint <span className="mono">{input.xpub.fingerprint}</span>
+                  {input.xpub.prefix} · {input.xpub.multisig ? 'wallet id' : 'fingerprint'}{' '}
+                  <span className="mono">{input.xpub.fingerprint}</span>
                 </span>
                 <span>{NETWORKS[input.network].label}</span>
                 <span>{input.backendLabel}</span>
@@ -119,8 +120,8 @@ export function ReportDialog({
                         <td className="r">
                           {r.analysis.keyRevealed && (
                             <CopyButton
-                              value={r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKey}
-                              label="Copy public key"
+                              value={r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKeys ? r.publicKeys.join('\n') : r.publicKey}
+                              label={r.publicKeys ? 'Copy cosigner public keys' : 'Copy public key'}
                               icon="key"
                             />
                           )}

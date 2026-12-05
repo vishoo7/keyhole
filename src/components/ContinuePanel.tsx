@@ -21,6 +21,7 @@ export function ContinuePanel() {
   const branches = useScan((s) => s.branches);
   const order = useScan((s) => s.branchOrder);
   const gap = useScan((s) => s.gap);
+  const multisig = useScan((s) => s.xpub?.multisig);
 
   const scannedPaths = useMemo(() => new Set(order.map((id) => templateOf(branches[id].spec.prefix))), [order, branches]);
   const scannedTypes = useMemo(() => new Set(order.map((id) => branches[id].spec.scriptType)), [order, branches]);
@@ -31,7 +32,7 @@ export function ContinuePanel() {
   const [custom, setCustom] = useState('');
 
   const allPaths = [...scannedPaths, ...paths.filter((p) => !scannedPaths.has(p))];
-  const allTypes = SCRIPT_ORDER.filter((t) => scannedTypes.has(t) || types.includes(t));
+  const allTypes = multisig ? [multisig.scriptType] : SCRIPT_ORDER.filter((t) => scannedTypes.has(t) || types.includes(t));
   const failed = order.some((id) => branches[id].status === 'error' || branches[id].status === 'stopped');
   const g = clampGap(Number(newGap));
   const willDoSomething = g > gap || paths.length > 0 || types.length > 0 || failed;
@@ -55,7 +56,7 @@ export function ContinuePanel() {
         </span>
       </div>
       <div className="continue">
-        <div className="continue-grid">
+        <div className="continue-grid" style={multisig ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
           <div>
             <label className="field-label" htmlFor="gap">
               Gap limit
@@ -112,6 +113,7 @@ export function ContinuePanel() {
               Other accounts (…/1′, …/2′) use hardened derivation and need their own xpub.
             </div>
           </div>
+          {!multisig && (
           <div>
             <span className="field-label">Script types</span>
             <div className="checks">
@@ -131,6 +133,7 @@ export function ContinuePanel() {
               })}
             </div>
           </div>
+          )}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span className="faint" style={{ fontSize: 12.5 }}>
