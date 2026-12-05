@@ -132,10 +132,11 @@ The server needs to know where Tor's proxy is, and that depends on which Tor you
 | --- | --- | --- |
 | The Tor service (`brew install tor`) | `127.0.0.1:9050`, always on | `KEYHOLE_TOR=1 npm run dev` |
 | Tor Browser | `127.0.0.1:9150`, only while it's open | `KEYHOLE_TOR=1 KEYHOLE_TOR_PROXY=127.0.0.1:9150 npm run dev` |
+| Sparrow, connected to an `.onion` server | usually `127.0.0.1:9050` (its built-in Tor), only while Sparrow is open | `KEYHOLE_TOR=1 npm run dev` |
 
 On macOS, `start-keyhole.command` does this for you: double-click it, and it uses whichever Tor is
-running, routes every Electrum server through it, and opens Keyhole in your browser. It needs
-Node.js 22.12 or newer.
+running (Tor Browser first, then 9050), routes every Electrum server through it, and opens Keyhole
+in your browser. It needs Node.js 22.12 or newer.
 
 This only covers Electrum. The hosted site has no local server; to use Tor there, or for mempool /
 Esplora lookups, open Keyhole in Tor Browser.

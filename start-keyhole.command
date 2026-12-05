@@ -14,7 +14,8 @@ if nc -z localhost $PORT 2>/dev/null; then
   exit 0
 fi
 
-# Use whichever Tor proxy is up: Tor Browser listens on 9150 while it's open, the Tor service on 9050.
+# Use whichever Tor proxy is up: Tor Browser listens on 9150 while it's open; the Tor service, or an
+# app's built-in Tor such as Sparrow's while it runs, on 9050.
 if [[ -n "$KEYHOLE_TOR_PROXY" ]]; then
   echo "Using Tor proxy $KEYHOLE_TOR_PROXY"
 elif nc -z 127.0.0.1 9150 2>/dev/null; then
@@ -22,10 +23,12 @@ elif nc -z 127.0.0.1 9150 2>/dev/null; then
   echo "Using Tor Browser's proxy (127.0.0.1:9150). Keep Tor Browser open while scanning."
 elif nc -z 127.0.0.1 9050 2>/dev/null; then
   export KEYHOLE_TOR_PROXY=127.0.0.1:9050
-  echo "Using the Tor service (127.0.0.1:9050)."
+  echo "Using the Tor proxy on 127.0.0.1:9050 (the Tor service, or an app's built-in Tor such as Sparrow's)."
+  echo "If that's an app's Tor, it stops when you quit the app."
 else
   echo "⚠️  Tor isn't running (nothing on port 9150 or 9050)."
-  echo "   Open Tor Browser, or start the Tor service. Until then Electrum scans fail; nothing leaks."
+  echo "   Open Tor Browser, start the Tor service, or open Sparrow if it uses its built-in Tor."
+  echo "   Until then Electrum scans fail; nothing leaks."
   echo
 fi
 
