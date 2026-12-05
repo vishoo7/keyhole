@@ -90,30 +90,43 @@ export function verdict(s: Summary): { tone: 'danger' | 'warn' | 'ok' | 'empty';
       title: 'No activity found',
       body: 'None of the scanned addresses have ever received coins. Check the network and derivation paths, or raise the gap limit.',
     };
-  if (s.danger > 0)
+  if (s.danger > 0) {
+    // Taproot and P2PK show their key as soon as they are funded, so a fresh address of the same type is no fix.
+    const outputTypes = s.byType.some((t) => t.danger > 0 && SCRIPT_TYPES[t.type].exposure === 'output');
     return {
       tone: 'danger',
       title: `${s.danger} ${s.danger === 1 ? 'address has' : 'addresses have'} funds behind an exposed public key`,
-      body: 'Move these coins to fresh, never-used addresses. Spend every UTXO of an exposed address in the same transaction so nothing is left behind.',
+      body:
+        'Anyone can see the public key for these coins, which is what a future quantum computer would need to steal them. ' +
+        'Move them to fresh addresses that have never been spent from, spending every coin of an exposed address in the same transaction.' +
+        (outputTypes ? ' Taproot and P2PK addresses show their key as soon as they are funded, so move those coins to native SegWit (bc1q…).' : ''),
     };
+  }
   if (s.latent > 0)
     return {
       tone: 'warn',
       title: `${s.latent} reused ${s.latent === 1 ? 'address still holds' : 'addresses still hold'} funds`,
-      body: 'Their public keys are not on-chain yet. When you spend from them, spend all of their coins together so nothing remains behind a revealed key.',
+      body: 'Nothing is exposed yet, but the first spend from a reused address reveals its public key while its other coins stay behind. Spend all of an address’s coins in the same transaction, and stop receiving to it.',
     };
   if (s.reused > 0)
     return {
       tone: 'warn',
       title: `${s.reused} reused ${s.reused === 1 ? 'address' : 'addresses'}, no funds at risk`,
-      body: 'Address reuse links your payments together on-chain. Nothing is exposed now, but use a fresh address for every receive going forward.',
+      body: `${s.reused === 1 ? 'It is' : 'They are'} empty, but ${s.reused === 1 ? 'its public key is' : 'their public keys are'} already on-chain and ${s.reused === 1 ? 'it has' : 'they have'} been paid more than once. Anything sent there again would be exposed, so stop sharing ${s.reused === 1 ? 'it' : 'them'} and replace ${s.reused === 1 ? 'it' : 'them'} wherever ${s.reused === 1 ? 'it is' : 'they are'} saved, such as exchange withdrawals or a donation page.`,
     };
   return {
     tone: 'ok',
-    title: 'No address reuse found',
-    body: 'Every address with activity was used once. Keep receiving to fresh addresses.',
+    title: 'No funds behind exposed keys, no reuse',
+    body: 'Every address with activity was used once, and no coins sit behind a public key that is on-chain. Keep receiving to fresh addresses.',
   };
 }
+
+export const RISK_LABEL: Record<Risk, string> = {
+  danger: 'In danger',
+  latent: 'Reused · funded',
+  reused: 'Reused · empty',
+  clean: 'Clean',
+};
 
 const exposedKey = (r: Row) => (r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKey);
 
@@ -122,7 +135,7 @@ export function toMarkdown(i: ReportInput): string {
   const net = NETWORKS[i.network];
   const s = i.summary;
   const L: string[] = [];
-  L.push(`# Address reuse report`, '');
+  L.push(`# Keyhole report: exposed public keys and address reuse`, '');
   L.push(`**${v.title}.** ${v.body}`, '');
   L.push(`| | |`, `|---|---|`);
   L.push(`| Key | \`${i.xpub.prefix}…${i.xpub.key.slice(-8)}\` (fingerprint ${i.xpub.fingerprint}) |`);
@@ -135,7 +148,7 @@ export function toMarkdown(i: ReportInput): string {
   L.push(`- Addresses with activity: **${s.used}**`);
   L.push(`- Reused addresses: **${s.reused}**`);
   L.push(`- Funds behind an exposed key: **${s.danger}** addresses, **${formatBtc(s.dangerBalance)}**`);
-  L.push(`- Reused & funded (key still hidden): **${s.latent}** addresses, ${formatBtc(s.latentBalance)}`);
+  L.push(`- Reused & funded (key still hidden, exposed by the next spend): **${s.latent}** addresses, ${formatBtc(s.latentBalance)}`);
   L.push(`- Total balance found: ${formatBtc(s.totalBalance)}`, '');
   const flagged = i.rows.filter((r) => r.analysis.risk !== 'clean');
   if (flagged.length) {
@@ -144,7 +157,7 @@ export function toMarkdown(i: ReportInput): string {
     L.push(`|---|---|---|---|---:|---:|---:|---|`);
     for (const r of flagged) {
       L.push(
-        `| ${r.analysis.risk} | ${SCRIPT_TYPES[r.scriptType].short} | ${r.path} | \`${r.address}\` | ${r.stats.txCount} | ${r.stats.fundedTxoCount}× | ${formatBtc(r.stats.balance)} | ${r.analysis.keyRevealed ? '`' + exposedKey(r) + '`' : '—'} |`,
+        `| ${RISK_LABEL[r.analysis.risk]} | ${SCRIPT_TYPES[r.scriptType].short} | ${r.path} | \`${r.address}\` | ${r.stats.txCount} | ${r.stats.fundedTxoCount}× | ${formatBtc(r.stats.balance)} | ${r.analysis.keyRevealed ? '`' + exposedKey(r) + '`' : '—'} |`,
       );
     }
     L.push('');

@@ -22,8 +22,12 @@ const LABELS: { risk: Risk; label: string; text: string }[] = [
     label: 'Reused · funded',
     text: 'Received more than once and still funded. The next spend reveals the key for whatever stays behind.',
   },
-  { risk: 'reused', label: 'Reused', text: 'Received more than once, now empty. Nothing at risk, but it links payments together.' },
-  { risk: 'clean', label: 'Clean', text: 'Used once.' },
+  {
+    risk: 'reused',
+    label: 'Reused · empty',
+    text: 'Received more than once, now empty. Its key is on-chain, so anything sent to it again would be exposed. Stop sharing it.',
+  },
+  { risk: 'clean', label: 'Clean', text: 'Received once. If it was spent, its key is on-chain, so don’t receive to it again.' },
 ];
 
 /** The landing-page explainer, folded away behind a quiet toggle. */
@@ -88,7 +92,9 @@ export function LearnMore() {
 
             <p className="learn-foot">
               <b>What to do:</b> move coins off exposed addresses to a fresh address that has never been spent from, and
-              use a new address for every payment. Reusing addresses also tells everyone which payments belong together.
+              use a new address for every payment. Receiving alone doesn’t reveal a hashed address’s key; spending does.
+              Reuse is how coins end up behind a key that is already public: an address is spent from, then paid again.
+              It also tells everyone which payments belong together.
             </p>
 
             <p className="learn-foot">

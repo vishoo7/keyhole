@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HDKey } from '@scure/bip32';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { analyze } from '../src/lib/analysis';
+import { verdict, type Summary } from '../src/lib/report';
 import { Deriver } from '../src/lib/derive';
 import { NETWORKS } from '../src/lib/networks';
 import { EMPTY_STATS, type AddressStats } from '../src/lib/backends/types';
@@ -44,6 +45,36 @@ describe('risk classification', () => {
     const tr = d.derive('p2tr', [0], 0);
     expect(analyze(tr, st({ balance: 1 }), opts).risk).toBe('danger');
     expect(analyze(tr, st({ balance: 1 }), { taprootExposed: false }).risk).toBe('clean');
+  });
+});
+
+describe('risk explanations', () => {
+  const wpkh = d.derive('p2wpkh', [0], 0);
+  const tr = d.derive('p2tr', [0], 0);
+  it('reused and empty says the key is on-chain, not that nothing is exposed', () => {
+    const a = analyze(wpkh, st({ txCount: 4, fundedTxoCount: 2, spentTxoCount: 2 }), opts);
+    expect(a.keyRevealed).toBe(true);
+    expect(a.detail).toMatch(/public key is on-chain/);
+  });
+  it('never claims a Taproot key is hidden when the Taproot setting is off', () => {
+    const off = { taprootExposed: false };
+    expect(analyze(tr, st({ balance: 1 }), off).detail).not.toMatch(/hidden|not on-chain/);
+    expect(analyze(tr, st({ fundedTxoCount: 2, balance: 1 }), off).detail).not.toMatch(/hidden|not on-chain/);
+  });
+  const sum = (p: Partial<Summary>): Summary => ({
+    used: 1, reused: 0, danger: 0, latent: 0, revealed: 0, totalBalance: 0, dangerBalance: 0, latentBalance: 0,
+    scanned: 20, byType: [], counts: { danger: 0, latent: 0, reused: 0, clean: 0 }, ...p,
+  });
+  it('reused verdict explains the exposed key', () => {
+    const v = verdict(sum({ reused: 2 }));
+    expect(v.body).toMatch(/public keys are already on-chain/);
+    expect(v.body).not.toMatch(/Nothing is exposed/);
+  });
+  it('danger verdict steers Taproot coins to a hashed type', () => {
+    const tr = verdict(sum({ danger: 1, byType: [{ type: 'p2tr', used: 1, reused: 0, danger: 1, balance: 1 }] }));
+    expect(tr.body).toMatch(/bc1q/);
+    const wpkh = verdict(sum({ danger: 1, byType: [{ type: 'p2wpkh', used: 1, reused: 1, danger: 1, balance: 1 }] }));
+    expect(wpkh.body).not.toMatch(/bc1q/);
   });
 });
 

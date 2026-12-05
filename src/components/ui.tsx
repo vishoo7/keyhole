@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@base-ui/react/switch';
 import type { Risk } from '../lib/analysis';
+import { RISK_LABEL } from '../lib/report';
 
 const s = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -156,13 +157,6 @@ export function MiddleTruncate({ text, tail = 8, className = '' }: { text: strin
     </span>
   );
 }
-
-const RISK_LABEL: Record<Risk, string> = {
-  danger: 'In danger',
-  latent: 'Reused · funded',
-  reused: 'Reused',
-  clean: 'Clean',
-};
 
 export function RiskBadge({ risk }: { risk: Risk }) {
   return (

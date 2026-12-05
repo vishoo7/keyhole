@@ -22,7 +22,7 @@ export function ReportDialog({
   const v = verdict(s);
   const flagged = input.rows.filter((r) => r.analysis.risk !== 'clean');
   const stamp = new Date(input.finishedAt ?? Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const base = `reuse-report-${input.xpub.fingerprint}-${stamp}`;
+  const base = `keyhole-report-${input.xpub.fingerprint}-${stamp}`;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -66,7 +66,9 @@ export function ReportDialog({
                 <div className="v" style={{ color: s.reused ? 'var(--reuse)' : undefined }}>
                   {s.reused}
                 </div>
-                <div className="s">received more than once</div>
+                <div className="s">
+                  {s.latent > 0 ? `${s.latent} still funded, exposed by the next spend` : 'received more than once'}
+                </div>
               </div>
               <div>
                 <div className="l">In danger</div>

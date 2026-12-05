@@ -76,7 +76,7 @@ export function App() {
               Keyhole
             </button>
             <span className="brand-sub" key={themeHint ?? 'sub'} data-hint={themeHint ? true : undefined}>
-              {themeHint ?? 'Bitcoin address reuse scanner'}
+              {themeHint ?? 'Bitcoin public key exposure scanner'}
             </span>
           </div>
           <div className="topbar-actions">
@@ -108,8 +108,8 @@ export function App() {
           <div className="hero">
             <h1>Find coins sitting behind exposed public keys.</h1>
             <p>
-              Paste your wallet's extended public key to find reused addresses and funds behind public keys that are
-              already on-chain.
+              A large enough quantum computer could spend coins whose public key is visible on-chain. Paste your wallet's
+              extended public key to find those coins, and the reused addresses that could expose more.
             </p>
           </div>
         )}
@@ -137,7 +137,9 @@ export function App() {
                 <span className="stat-value">
                   <NumberFlow value={summary.reused} />
                 </span>
-                <span className="stat-sub">received more than once</span>
+                <span className="stat-sub">
+                  {summary.latent > 0 ? `${summary.latent} still funded, exposed by the next spend` : 'received more than once'}
+                </span>
               </div>
               <div className="stat" data-tone="danger" data-active={summary.danger > 0}>
                 <span className="stat-label">

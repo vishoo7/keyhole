@@ -18,9 +18,10 @@ coins are spent from the address. Some output types publish the key immediately:
 | As soon as coins arrive | P2PK (bare pay-to-pubkey), P2TR (Taproot, which contains a tweaked key) |
 | Once the address is spent from | P2PKH, P2SH-P2WPKH, P2WPKH |
 
-Reusing an address links your payments together. Worse, if you spend from an address and later
-receive to it again, the new coins sit behind a public key that is already public. That is the
-property a future quantum attacker would need.
+Receiving to a hashed address never reveals its key; spending does. Reuse is what turns that into a
+risk: if you spend from an address and later receive to it again, or spend only some of its coins,
+the coins left behind sit behind a public key that is already public. That is the property a future
+quantum attacker would need. Reuse also links your payments together.
 
 Keyhole marks every address that ever held funds:
 
@@ -28,8 +29,8 @@ Keyhole marks every address that ever held funds:
 | --- | --- |
 | **In danger** | Still funded, and its public key is already on-chain (spent from, P2PK, or Taproot) |
 | **Reused · funded** | Received several times and still funded; the next spend reveals the key for what's left |
-| **Reused** | Received more than once, now empty |
-| **Clean** | Used once |
+| **Reused · empty** | Received more than once, now empty; its key is on-chain, so anything sent to it again is exposed |
+| **Clean** | Received once (if spent, its key is on-chain: don't receive to it again) |
 
 For every exposed address you can copy the public key. When a scan finishes, a report opens, and you
 can export it as Markdown, CSV or JSON.
