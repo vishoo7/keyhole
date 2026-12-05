@@ -119,16 +119,26 @@ Public servers rate-limit hard, so Keyhole backs off and adapts its parallelism 
 - When you **run Keyhole yourself**, the dev and preview servers include a small same-origin
   WebSocket→TCP/TLS bridge, so any `host:port` Electrum server works, including your own node.
 
-**Tor (when running locally).** With Tor running, the bridge reaches Electrum servers through its
-SOCKS5 proxy, so the server never sees your IP address:
+### Tor (when running locally)
 
-- `.onion` addresses, such as your own node's, always go through Tor.
-- `KEYHOLE_TOR=1 npm run dev` sends every Electrum connection through Tor.
-- The proxy defaults to `127.0.0.1:9050` (the Tor daemon); for Tor Browser's proxy use
-  `KEYHOLE_TOR_PROXY=127.0.0.1:9150`.
+When you run Keyhole yourself, its local server, not your browser, connects to Electrum servers. It
+can do that through Tor, so the server never sees your IP address. `.onion` addresses always go
+through Tor; `KEYHOLE_TOR=1` sends every Electrum server through it. The page itself can be open in
+any browser.
 
-This only covers Electrum through the bridge. The hosted site has no bridge; to use Tor there, or for
-mempool / Esplora lookups, open Keyhole in Tor Browser.
+The server needs to know where Tor's proxy is, and that depends on which Tor you run:
+
+| You run | Proxy | Start Keyhole with |
+| --- | --- | --- |
+| The Tor service (`brew install tor`) | `127.0.0.1:9050`, always on | `KEYHOLE_TOR=1 npm run dev` |
+| Tor Browser | `127.0.0.1:9150`, only while it's open | `KEYHOLE_TOR=1 KEYHOLE_TOR_PROXY=127.0.0.1:9150 npm run dev` |
+
+On macOS, `start-keyhole.command` does this for you: double-click it, and it uses whichever Tor is
+running, routes every Electrum server through it, and opens Keyhole in your browser. It needs
+Node.js 22.12 or newer.
+
+This only covers Electrum. The hosted site has no local server; to use Tor there, or for mempool /
+Esplora lookups, open Keyhole in Tor Browser.
 
 ### Your own node: Umbrel or Start9
 
@@ -143,10 +153,10 @@ computer instead (see [Run it yourself](#run-it-yourself)).
      `50001`. On the same home network you can also use `umbrel.local`.
    - **Start9:** open the electrs service and find its Tor address (`….onion`) under its
      interfaces or properties. The port is `50001`.
-2. **For a `.onion` address, start Tor.** Either open Tor Browser and keep it running, or run the
-   Tor service (`brew install tor && brew services start tor` on macOS). Skip this for `umbrel.local`.
-3. **Start Keyhole.** With the Tor service, run `npm run dev`. With Tor Browser instead, run
-   `KEYHOLE_TOR_PROXY=127.0.0.1:9150 npm run dev`.
+2. **For a `.onion` address, start Tor.** Either open Tor Browser and keep it open, or run the Tor
+   service (`brew install tor && brew services start tor` on macOS). Skip this for `umbrel.local`.
+3. **Start Keyhole.** On macOS, double-click `start-keyhole.command`: it finds whichever Tor is
+   running and opens Keyhole. Otherwise see [Tor](#tor-when-running-locally) above for the command.
 4. **Open http://localhost:5199 → Settings → Electrum**, and enter the address exactly as the node
    shows it, plus the port, with **no prefix** and **TLS off**:
 
@@ -183,6 +193,9 @@ cd keyhole
 npm install
 npm run dev        # http://localhost:5199, with the Electrum bridge
 ```
+
+On macOS you can double-click `start-keyhole.command` instead: it installs dependencies on first
+run, starts Keyhole with Electrum over Tor, and opens it.
 
 Production build with the bridge: `npm run build && npm run preview`.
 
