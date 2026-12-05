@@ -118,6 +118,17 @@ Public servers rate-limit hard, so Keyhole backs off and adapts its parallelism 
 - When you **run Keyhole yourself**, the dev and preview servers include a small same-origin
   WebSocket→TCP/TLS bridge, so any `host:port` Electrum server works, including your own node.
 
+**Tor (when running locally).** With Tor running, the bridge reaches Electrum servers through its
+SOCKS5 proxy, so the server never sees your IP address:
+
+- `.onion` addresses, such as your own node's, always go through Tor.
+- `KEYHOLE_TOR=1 npm run dev` sends every Electrum connection through Tor.
+- The proxy defaults to `127.0.0.1:9050` (the Tor daemon); for Tor Browser's proxy use
+  `KEYHOLE_TOR_PROXY=127.0.0.1:9150`.
+
+This only covers Electrum through the bridge. The hosted site has no bridge; to use Tor there, or for
+mempool / Esplora lookups, open Keyhole in Tor Browser.
+
 Public Electrum servers that were checked to work when running locally:
 
 | Network | Servers |
