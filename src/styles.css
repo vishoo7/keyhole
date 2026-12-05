@@ -1842,6 +1842,93 @@ a {
   gap: 4px 14px;
 }
 
+/* coins vs address diagram inside Learn more */
+.coins-fig {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  max-width: 640px;
+}
+.coins-box {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.coins-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.coins-row {
+  display: flex;
+  gap: 8px;
+}
+.coin {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.coins-box[data-exposed] .coin {
+  background: var(--danger);
+  color: #fff;
+}
+.coins-box .coin.coin-spent {
+  background: transparent;
+  color: var(--text-3);
+  border: 1.5px dashed var(--line-strong);
+}
+.coins-key {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.coins-box[data-exposed] .coins-key {
+  color: var(--danger);
+  font-weight: 500;
+}
+.coins-step {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+  text-align: center;
+}
+.coins-step small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.coins-arrow {
+  display: block;
+  margin-bottom: 4px;
+}
+.coins-arrow-v {
+  display: none;
+}
+@media (max-width: 600px) {
+  .coins-fig {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .coins-arrow-h {
+    display: none;
+  }
+  .coins-arrow-v {
+    display: block;
+  }
+}
+
 /* ---------- learn more ---------- */
 .learn {
   margin-top: 40px;

@@ -98,7 +98,7 @@ export function verdict(s: Summary): { tone: 'danger' | 'warn' | 'ok' | 'empty';
       title: `${s.danger} ${s.danger === 1 ? 'address has' : 'addresses have'} funds behind an exposed public key`,
       body:
         'Anyone can see the public key for these coins, which is what a future quantum computer would need to steal them. ' +
-        'Move them to fresh addresses that have never been spent from, spending every coin of an exposed address in the same transaction.' +
+        'Move them to fresh addresses that have never been spent from, spending every coin of an exposed address in the same transaction (select them with your wallet’s coin control).' +
         (outputTypes ? ' Taproot and P2PK addresses show their key as soon as they are funded, so move those coins to native SegWit (bc1q…).' : ''),
     };
   }
@@ -106,7 +106,7 @@ export function verdict(s: Summary): { tone: 'danger' | 'warn' | 'ok' | 'empty';
     return {
       tone: 'warn',
       title: `${s.latent} reused ${s.latent === 1 ? 'address still holds' : 'addresses still hold'} funds`,
-      body: 'Nothing is exposed yet, but the first spend from a reused address reveals its public key while its other coins stay behind. Spend all of an address’s coins in the same transaction, and stop receiving to it.',
+      body: 'Nothing is exposed yet, but the first spend from a reused address reveals its public key while its other coins stay behind. Use your wallet’s coin control to spend all of an address’s coins in the same transaction, and stop receiving to it.',
     };
   if (s.reused > 0)
     return {

@@ -52,7 +52,7 @@ export function analyze(a: DerivedAddress, s: AddressStats, opts: AnalysisOption
     headline = 'Reused and still funded';
     detail = taprootOptOut
       ? 'The address received several payments and still holds coins. Its Taproot output key is on-chain, which you have chosen not to count as exposed. Spend all of its coins together, and don\'t receive to it again.'
-      : 'The address received several payments and still holds coins. Its public key is not on-chain yet, but the first spend reveals it. Spend all of its coins in the same transaction so nothing stays behind, and don\'t receive to it again.';
+      : 'The address received several payments and still holds coins. Its public key is not on-chain yet, but the first spend reveals it. Spend all of its coins in the same transaction (your wallet’s coin control lets you select them) so nothing stays behind, and don\'t receive to it again.';
   } else if (reused) {
     risk = 'reused';
     headline = keyRevealed ? 'Reused, empty — key public' : 'Reused, empty';

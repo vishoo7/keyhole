@@ -58,6 +58,43 @@ export function LearnMore() {
               </p>
             </div>
 
+            <div className="learn-lead">
+              <h3>An address holds coins, not a balance</h3>
+              <p>
+                Every payment to an address is a separate coin (a UTXO), and a coin is always spent whole: what doesn’t go
+                to the payee comes back as change at a new address. Receiving doesn’t reveal an address’s public key;
+                the first spend from it does, for every coin still there and any that arrive later.
+              </p>
+              <div className="coins-fig" role="img" aria-label="Address A holds two coins with its key hidden. Spending one of them reveals the key, and the other coin stays behind it.">
+                <div className="coins-box">
+                  <span className="coins-name">Address A</span>
+                  <span className="coins-row">
+                    <span className="coin">0.10</span>
+                    <span className="coin">0.20</span>
+                  </span>
+                  <span className="coins-key">key hidden</span>
+                </div>
+                <div className="coins-step">
+                  <svg className="coins-arrow coins-arrow-h" width="56" height="12" viewBox="0 0 56 12" aria-hidden="true">
+                    <path d="M0 6h52M46 1l6 5-6 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
+                  <svg className="coins-arrow coins-arrow-v" width="12" height="28" viewBox="0 0 12 28" aria-hidden="true">
+                    <path d="M6 0v24M1 18l5 6 5-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
+                  spend the 0.10 coin
+                  <small>payment + change to a new address</small>
+                </div>
+                <div className="coins-box" data-exposed>
+                  <span className="coins-name">Address A</span>
+                  <span className="coins-row">
+                    <span className="coin coin-spent">0.10</span>
+                    <span className="coin">0.20</span>
+                  </span>
+                  <span className="coins-key">key public: 0.20 exposed</span>
+                </div>
+              </div>
+            </div>
+
             <div className="learn-cols">
               <div>
                 <h4 className="learn-label">When a public key becomes visible</h4>
@@ -92,9 +129,10 @@ export function LearnMore() {
 
             <p className="learn-foot">
               <b>What to do:</b> move coins off exposed addresses to a fresh address that has never been spent from, and
-              use a new address for every payment. Receiving alone doesn’t reveal a hashed address’s key; spending does.
-              Reuse is how coins end up behind a key that is already public: an address is spent from, then paid again.
-              It also tells everyone which payments belong together.
+              use a new address for every payment. When an address holds several coins, spend them all in one
+              transaction with your wallet’s coin control (in Sparrow: the UTXOs tab, select every coin of that
+              address). Reuse is how coins end up behind a key that is already public, and it also tells everyone which
+              payments belong together.
             </p>
 
             <p className="learn-foot">

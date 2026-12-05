@@ -10,18 +10,57 @@ It runs entirely in your browser and never asks for private keys or seeds.
 
 ## Why it matters
 
-Most Bitcoin addresses commit to a *hash* of a public key. The key itself only appears on-chain when
-coins are spent from the address. Some output types publish the key immediately:
+Bitcoin signatures rely on elliptic-curve cryptography. A large enough quantum computer could work
+out a private key from its public key and spend the coins behind it. Coins are safe from that only
+while their public key stays hidden. Keyhole finds the ones where it no longer is.
 
-| Exposed | Script types |
+### An address holds coins, not a balance
+
+Every payment to an address is a separate coin (a UTXO). Your wallet adds them up and shows a
+balance, but the address really holds a set of coins, and each coin is spent whole. Whatever doesn't
+go to the payee comes back as change, which wallets such as Sparrow, Electrum and Bitcoin Core send
+to a new change address, not back to the old one.
+
+Most addresses (`1…`, `3…`, `bc1q…`) commit only to a *hash* of the public key. Receiving never
+reveals the key. The first spend from the address does, and from then on it covers every coin still
+at that address and every coin that arrives later:
+
+```
+Address A (bc1q…)   key hidden          Address A           key PUBLIC
+┌────────────────────────┐              ┌────────────────────────┐
+│ (0.10 Mon) (0.20 Fri)  │  ── spend ─► │  ( spent ) (0.20 Fri)  │  ← 0.20 exposed
+└────────────────────────┘  the 0.10    └────────────────────────┘
+                            coin only
+                            (payment + change to a NEW address)
+```
+
+So the risk is **coins at an address after its first spend**. That happens in two ways:
+
+- **A partial spend.** The address was paid more than once and a spend used only some of its coins.
+- **A payment after a spend.** Someone pays an address you have already spent from, such as an old
+  exchange payout address or a donation address.
+
+Both need address reuse. An address paid once holds one coin, and after its one spend it is empty.
+Receiving several times to an address you have never spent from costs privacy, since it links those
+payments, but its key is still hidden.
+
+Taproot (`bc1p…`) and bare P2PK are different: the key is part of the output, so every coin is
+exposed from the moment it arrives.
+
+| Key becomes public | Script types |
 | --- | --- |
 | As soon as coins arrive | P2PK (bare pay-to-pubkey), P2TR (Taproot, which contains a tweaked key) |
-| Once the address is spent from | P2PKH, P2SH-P2WPKH, P2WPKH |
+| With the first spend | P2PKH, P2SH-P2WPKH, P2WPKH |
 
-Receiving to a hashed address never reveals its key; spending does. Reuse is what turns that into a
-risk: if you spend from an address and later receive to it again, or spend only some of its coins,
-the coins left behind sit behind a public key that is already public. That is the property a future
-quantum attacker would need. Reuse also links your payments together.
+### What to do
+
+1. **Move coins off exposed addresses** to a fresh address that has never been spent from, of a
+   hashed type such as native SegWit (`bc1q…`). The move reveals nothing new: the key is already public.
+2. **Spend all of an address's coins together.** Use your wallet's coin control. In Sparrow, open
+   the UTXOs tab and select every coin of that address for the same transaction.
+3. **Retire addresses once they have been spent from.** Replace them wherever they are saved or
+   posted, so nobody pays them again.
+4. **Use a new address for every payment.** Most wallets do this for you.
 
 Keyhole marks every address that ever held funds:
 

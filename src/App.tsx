@@ -169,7 +169,7 @@ export function App() {
           </>
         )}
 
-        {!started && <LearnMore />}
+        <LearnMore />
 
         <footer className="footer">
           <Icon.shield />
