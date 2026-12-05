@@ -2,11 +2,11 @@
 
 **Check your Bitcoin wallet for address reuse and exposed public keys.**
 
-**→ [callebtc.github.io/keyhole](https://callebtc.github.io/keyhole/)**
+**→ [vishoo7.github.io/keyhole](https://vishoo7.github.io/keyhole/)**
 
 > This is a fork of [callebtc/keyhole](https://github.com/callebtc/keyhole) that explains the risks in
 > plainer terms: what an address and a coin are, why spending (not receiving) reveals a key, and what to
-> do about it. Live at [vishoo7.github.io/keyhole](https://vishoo7.github.io/keyhole/).
+> do about it. The original is live at [callebtc.github.io/keyhole](https://callebtc.github.io/keyhole/).
 
 Paste an extended public key. Keyhole derives addresses for every common script type, checks which
 ones were ever used, and flags the coins that sit behind a public key that is already on-chain.
