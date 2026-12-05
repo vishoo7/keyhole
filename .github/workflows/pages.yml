@@ -43,6 +43,8 @@ jobs:
           # No server-side Electrum bridge on static hosting; only wss:// Electrum servers work.
           VITE_ELECTRUM_BRIDGE: 'off'
           VITE_GITHUB_STARS: ${{ steps.stars.outputs.count }}
+          # Link the page and its previews to the repo that builds it, so forks point at themselves.
+          VITE_GITHUB_REPO: ${{ github.repository }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

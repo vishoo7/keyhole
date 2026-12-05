@@ -1,4 +1,5 @@
-export const REPO_URL = 'https://github.com/callebtc/keyhole';
+/** Set at build time (vite.config.ts), so a fork's site links to the fork. */
+export const REPO_URL = `https://github.com/${import.meta.env.VITE_GITHUB_REPO}`;
 
 /**
  * Baked in by the Pages workflow at build time, so the page itself never calls the
