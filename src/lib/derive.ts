@@ -4,11 +4,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { _sortPubkeys, p2ms, p2pk, p2pkh, p2sh, p2tr, p2wpkh, p2wsh } from '@scure/btc-signer';
 import type { BTC_NETWORK } from './networks';
-import { isMultisigType, type MultisigScriptType, type ScriptType } from './scriptTypes';
+import { isMultisigType, type HashedScriptType, type MultisigScriptType, type ScriptType } from './scriptTypes';
 
 export interface DerivedAddress {
   scriptType: ScriptType;
-  /** relative path below the xpub, e.g. "0/12" */
+  /** relative path below the xpub, e.g. "0/12"; empty for a pasted address */
   path: string;
   index: number;
   /** address string; for P2PK this is the hex public key (there is no address format) */
@@ -21,7 +21,8 @@ export interface DerivedAddress {
   electrumScripthash: string;
   /**
    * compressed (or uncompressed, for the -u variants) ECDSA public key that unlocks the output;
-   * for multisig, every cosigner key in script order, separated by spaces
+   * for multisig, every cosigner key in script order, separated by spaces;
+   * empty for a pasted address, which doesn't say what its key is
    */
   publicKey: string;
   /** multisig only: cosigner keys in the order the script lists them */
@@ -30,7 +31,7 @@ export interface DerivedAddress {
   multisigScript?: string;
   /** Taproot only: x-only output key that appears in the address */
   taprootOutputKey?: string;
-  /** Taproot only: x-only internal key (BIP86, no script tree) */
+  /** Taproot only: x-only internal key (BIP86, no script tree); unknown for a pasted address */
   taprootInternalKey?: string;
 }
 
@@ -73,6 +74,7 @@ export class Deriver {
       const pubs = this.roots.map((_, i) => this.chainKey(prefix, i).deriveChild(index).publicKey!);
       return buildMultisigAddress(scriptType, this.multisig, pubs, this.net, path, index);
     }
+    if (scriptType === 'p2sh' || scriptType === 'p2wsh') throw new Error(`${scriptType} can't be derived from a key`);
     const child = this.chainKey(prefix).deriveChild(index);
     return buildAddress(scriptType, child.publicKey!, this.net, path, index);
   }
@@ -108,7 +110,7 @@ export function buildMultisigAddress(
 }
 
 export function buildAddress(
-  scriptType: Exclude<ScriptType, MultisigScriptType>,
+  scriptType: Exclude<ScriptType, MultisigScriptType | HashedScriptType>,
   compressedPub: Uint8Array,
   net: BTC_NETWORK,
   path: string,

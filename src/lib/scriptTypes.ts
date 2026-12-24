@@ -8,9 +8,14 @@ export type ScriptType =
   | 'p2pkh-u'
   | 'p2wsh-multi'
   | 'p2sh-p2wsh-multi'
-  | 'p2sh-multi';
+  | 'p2sh-multi'
+  | 'p2sh'
+  | 'p2wsh';
 
 export type MultisigScriptType = Extract<ScriptType, `${string}-multi`>;
+
+/** Pasted addresses that only show a script's hash: what is behind them is unknown until they are spent from. */
+export type HashedScriptType = 'p2sh' | 'p2wsh';
 
 export interface ScriptTypeDef {
   id: ScriptType;
@@ -27,6 +32,8 @@ export interface ScriptTypeDef {
   advanced?: boolean;
   /** built from every cosigner key of a multisig descriptor; never offered for single-key scans */
   multisig?: boolean;
+  /** a pasted address whose script is unknown; never derived from a key */
+  hashedScript?: boolean;
 }
 
 export const SCRIPT_TYPES: Record<ScriptType, ScriptTypeDef> = {
@@ -114,6 +121,24 @@ export const SCRIPT_TYPES: Record<ScriptType, ScriptTypeDef> = {
     exposure: 'spend',
     description: 'Legacy multisig addresses starting with 3 / 2. The first spend reveals every cosigner key.',
     multisig: true,
+  },
+  p2sh: {
+    id: 'p2sh',
+    label: 'Script hash',
+    short: 'P2SH',
+    bip: 'BIP16',
+    exposure: 'spend',
+    description: 'Pasted addresses starting with 3 / 2. They can be nested SegWit, multisig or another script; the first spend shows which.',
+    hashedScript: true,
+  },
+  p2wsh: {
+    id: 'p2wsh',
+    label: 'SegWit script hash',
+    short: 'P2WSH',
+    bip: 'BIP141',
+    exposure: 'spend',
+    description: 'Pasted long bc1q / tb1q addresses, usually multisig. The first spend reveals the script and its keys.',
+    hashedScript: true,
   },
 };
 

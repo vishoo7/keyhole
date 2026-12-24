@@ -85,6 +85,10 @@ can export it as Markdown, CSV or JSON.
   is built from all cosigner keys; a spend reveals all of them, so each exposed address lists every
   cosigner key. In Sparrow the descriptor is on the wallet's Settings tab. A single `Zpub` or cosigner
   xpub can't find a multisig wallet's addresses. Taproot multisig is not supported yet.
+- **Addresses:** paste one address or a list (up to 500) to check just those, for paper wallets or an
+  address you've shared. The rest of the wallet isn't covered, and an address doesn't say which public
+  key is behind it, so the same key exposed through another address type is missed. For a `3…` or long
+  `bc1q…` address, whether it is multisig isn't known until it is spent from.
 - **Keys:** xpub, ypub, zpub, tpub, upub, vpub (SLIP-132), and single-key descriptors with key origin
   such as `wpkh([fp/84h/0h/0h]xpub…/0/*)`. Private keys are rejected.
 - **Script types:** P2WPKH (BIP84), P2TR (BIP86), P2SH-P2WPKH (BIP49), P2PKH (BIP44), bare P2PK, plus

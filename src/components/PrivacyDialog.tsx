@@ -27,11 +27,14 @@ function serverName(): { name: string; local: boolean } {
  */
 export function PrivacyDialog({
   open,
+  addressCount,
   onOpenChange,
   onConfirm,
   onOpenSettings,
 }: {
   open: boolean;
+  /** set when pasted addresses will be checked instead of a wallet */
+  addressCount?: number;
   onOpenChange: (o: boolean) => void;
   onConfirm: () => void;
   onOpenSettings: () => void;
@@ -54,7 +57,7 @@ export function PrivacyDialog({
             <div>
               <Dialog.Title className="dialog-title">Before you scan</Dialog.Title>
               <Dialog.Description className="dialog-desc">
-                Scanning looks up your real mainnet addresses on <b className="mono">{name}</b>.
+                {addressCount ? 'This looks up' : 'Scanning looks up'} your real mainnet {addressCount === 1 ? 'address' : 'addresses'} on <b className="mono">{name}</b>.
               </Dialog.Description>
             </div>
             <Dialog.Close className="btn btn-icon" aria-label="Close">
@@ -63,11 +66,19 @@ export function PrivacyDialog({
           </div>
 
           <div className="dialog-body privacy-body">
-            <p>
-              Your key never leaves this browser, but every address derived from it is sent to the server. Whoever runs
-              it can see that these addresses belong together, which reveals your wallet’s full history and balance,
-              and can tie them to the IP address the requests come from.
-            </p>
+            {addressCount ? (
+              <p>
+                {addressCount === 1 ? 'The address is' : 'Every address you pasted is'} sent to the server. Whoever runs it can
+                see {addressCount === 1 ? 'its' : 'that they were checked together, and their'} history and balance, and can tie{' '}
+                {addressCount === 1 ? 'it' : 'them'} to the IP address the requests come from.
+              </p>
+            ) : (
+              <p>
+                Your key never leaves this browser, but every address derived from it is sent to the server. Whoever runs
+                it can see that these addresses belong together, which reveals your wallet’s full history and balance,
+                and can tie them to the IP address the requests come from.
+              </p>
+            )}
 
             {local ? (
               <div className="notice" data-tone="ok">
@@ -97,7 +108,8 @@ export function PrivacyDialog({
 
             <Check on={understood} onChange={setUnderstood} className="check-block">
               <span>
-                I understand that <b>{name}</b> can link these addresses together and to my IP address.
+                I understand that <b>{name}</b> can link{' '}
+                {addressCount === 1 ? 'this address' : 'these addresses together and'} to my IP address.
               </span>
             </Check>
           </div>
@@ -105,7 +117,7 @@ export function PrivacyDialog({
           <div className="dialog-foot">
             <Dialog.Close className="btn btn-ghost">Cancel</Dialog.Close>
             <button type="button" className="btn btn-primary" disabled={!understood} onClick={onConfirm}>
-              Scan wallet
+              {addressCount ? `Check ${addressCount === 1 ? 'address' : 'addresses'}` : 'Scan wallet'}
             </button>
           </div>
         </Dialog.Popup>

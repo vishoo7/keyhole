@@ -1573,6 +1573,15 @@ a {
   height: 34px;
   padding: 0 14px;
 }
+.scope-note {
+  margin-bottom: 20px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.scope-note > span {
+  flex: 1;
+  min-width: 0;
+}
 .saved-servers {
   display: grid;
   gap: 6px;

@@ -2,7 +2,7 @@ import { analyze, RISK_ORDER, type Analysis, type AnalysisOptions, type Risk } f
 import { formatBtc, duration } from './format';
 import { NETWORKS, type NetworkId } from './networks';
 import type { BranchState, FoundAddress } from './scanner';
-import { templateOf } from './scanner';
+import { branchLabel } from './scanner';
 import { SCRIPT_TYPES, type ScriptType } from './scriptTypes';
 import type { ParsedXpub } from './xpub';
 
@@ -70,8 +70,13 @@ export function summarize(rows: Row[], branches: BranchState[]): Summary {
   };
 }
 
+/** Shown with every result of an address check, since a clean result is easy to read as a clean wallet. */
+export const ADDRESS_SCOPE =
+  'Only the addresses you pasted were checked, not the rest of the wallet. The same public key could also be exposed through another address type. To check a whole wallet, scan its extended public key or descriptor.';
+
 export interface ReportInput {
-  xpub: ParsedXpub;
+  /** null when pasted addresses were checked instead of a wallet */
+  xpub: ParsedXpub | null;
   network: NetworkId;
   backendLabel: string;
   gap: number;
@@ -83,12 +88,15 @@ export interface ReportInput {
   taprootExposed: boolean;
 }
 
-export function verdict(s: Summary): { tone: 'danger' | 'warn' | 'ok' | 'empty'; title: string; body: string } {
+/** `pasted`: the scan checked a list of addresses rather than a wallet */
+export function verdict(s: Summary, pasted = false): { tone: 'danger' | 'warn' | 'ok' | 'empty'; title: string; body: string } {
   if (s.used === 0)
     return {
       tone: 'empty',
       title: 'No activity found',
-      body: 'None of the scanned addresses have ever received coins. Check the network and derivation paths, or raise the gap limit.',
+      body: pasted
+        ? `${s.scanned === 1 ? 'This address has' : 'These addresses have'} never received coins on this network, so no public key has been revealed by ${s.scanned === 1 ? 'it' : 'them'}.`
+        : 'None of the scanned addresses have ever received coins. Check the network and derivation paths, or raise the gap limit.',
     };
   if (s.danger > 0) {
     // Taproot and P2PK show their key as soon as they are funded, so a fresh address of the same type is no fix.
@@ -128,18 +136,23 @@ export const RISK_LABEL: Record<Risk, string> = {
   clean: 'Clean',
 };
 
-const exposedKey = (r: Row) => (r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKey);
+/** The public key(s) an address exposes once revealed; empty for a pasted address, except Taproot. */
+export const exposedKey = (r: Row): string =>
+  r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKeys ? r.publicKeys.join('\n') : r.publicKey;
 
 export function toMarkdown(i: ReportInput): string {
-  const v = verdict(i.summary);
+  const v = verdict(i.summary, !i.xpub);
   const net = NETWORKS[i.network];
   const s = i.summary;
   const L: string[] = [];
   L.push(`# Keyhole report: exposed public keys and address reuse`, '');
   L.push(`**${v.title}.** ${v.body}`, '');
+  if (!i.xpub) L.push(ADDRESS_SCOPE, '');
   L.push(`| | |`, `|---|---|`);
-  const ms = i.xpub.multisig;
-  if (ms) {
+  const ms = i.xpub?.multisig;
+  if (!i.xpub) {
+    L.push(`| Checked | Pasted addresses |`);
+  } else if (ms) {
     L.push(`| Wallet | ${ms.m}-of-${ms.cosigners.length} ${ms.sorted ? 'sortedmulti' : 'multi'}, ${SCRIPT_TYPES[ms.scriptType].label} (wallet id ${i.xpub.fingerprint}) |`);
     ms.cosigners.forEach((c, k) =>
       L.push(`| Cosigner ${k + 1} | \`${c.prefix}…${c.key.slice(-8)}\`${c.originFingerprint ? ` (master fingerprint ${c.originFingerprint})` : ''} |`),
@@ -149,7 +162,7 @@ export function toMarkdown(i: ReportInput): string {
   }
   L.push(`| Network | ${net.label} |`);
   L.push(`| Backend | ${i.backendLabel} |`);
-  L.push(`| Gap limit | ${i.gap} |`);
+  if (i.xpub) L.push(`| Gap limit | ${i.gap} |`);
   L.push(`| Addresses checked | ${s.scanned.toLocaleString('en-US')} in ${duration(i.elapsedMs)} |`);
   L.push(`| Finished | ${i.finishedAt ? new Date(i.finishedAt).toISOString() : '—'} |`, '');
   L.push(`## Totals`, '');
@@ -165,16 +178,16 @@ export function toMarkdown(i: ReportInput): string {
     L.push(`|---|---|---|---|---:|---:|---:|---|`);
     for (const r of flagged) {
       L.push(
-        `| ${RISK_LABEL[r.analysis.risk]} | ${SCRIPT_TYPES[r.scriptType].short} | ${r.path} | \`${r.address}\` | ${r.stats.txCount} | ${r.stats.fundedTxoCount}× | ${formatBtc(r.stats.balance)} | ${r.analysis.keyRevealed ? '`' + exposedKey(r) + '`' : '—'} |`,
+        `| ${RISK_LABEL[r.analysis.risk]} | ${SCRIPT_TYPES[r.scriptType].short} | ${r.path || '—'} | \`${r.address}\` | ${r.stats.txCount} | ${r.stats.fundedTxoCount}× | ${formatBtc(r.stats.balance)} | ${!r.analysis.keyRevealed ? '—' : exposedKey(r) ? '`' + exposedKey(r).replace(/\n/g, ' ') + '`' : 'yes, in the spending transaction'} |`,
       );
     }
     L.push('');
   }
-  L.push(`## Paths scanned`, '');
+  L.push(i.xpub ? `## Paths scanned` : `## Addresses checked`, '');
   L.push(`| Type | Path | Checked | Used | Last used | Status |`, `|---|---|---:|---:|---:|---|`);
   for (const b of i.branches) {
     L.push(
-      `| ${SCRIPT_TYPES[b.spec.scriptType].short} | ${templateOf(b.spec.prefix)} | ${b.scanned} | ${b.used} | ${b.lastUsed >= 0 ? b.lastUsed : '—'} | ${b.status}${b.error ? ` (${b.error})` : ''} |`,
+      `| ${SCRIPT_TYPES[b.spec.scriptType].short} | ${branchLabel(b)} | ${b.scanned} | ${b.used} | ${!b.addresses && b.lastUsed >= 0 ? b.lastUsed : '—'} | ${b.status}${b.error ? ` (${b.error})` : ''} |`,
     );
   }
   L.push('', `_Taproot output keys counted as exposed: ${i.taprootExposed ? 'yes' : 'no'}._`);
@@ -206,8 +219,11 @@ export function toJSON(i: ReportInput): string {
       generatedAt: new Date().toISOString(),
       network: i.network,
       backend: i.backendLabel,
-      gap: i.gap,
-      key: i.xpub.multisig
+      gap: i.xpub ? i.gap : undefined,
+      scope: i.xpub ? undefined : ADDRESS_SCOPE,
+      key: !i.xpub
+        ? undefined
+        : i.xpub.multisig
         ? {
             multisig: true,
             threshold: i.xpub.multisig.m,
@@ -217,18 +233,18 @@ export function toJSON(i: ReportInput): string {
             cosigners: i.xpub.multisig.cosigners.map((c) => ({ fingerprint: c.originFingerprint, origin: c.originPath })),
           }
         : { prefix: i.xpub.prefix, fingerprint: i.xpub.fingerprint, origin: i.xpub.originPath },
-      verdict: verdict(i.summary),
+      verdict: verdict(i.summary, !i.xpub),
       summary: i.summary,
-      branches: i.branches.map((b) => ({ ...b, path: templateOf(b.spec.prefix) })),
+      branches: i.branches.map(({ addresses, ...b }) => ({ ...b, path: addresses ? undefined : branchLabel(b), pasted: addresses?.length })),
       addresses: i.rows.map((r) => ({
         status: r.analysis.risk,
         scriptType: r.scriptType,
-        path: r.path,
+        path: r.path || undefined,
         address: r.address,
         stats: r.stats,
         keyRevealed: r.analysis.keyRevealed,
         revealedBy: r.analysis.revealedBy,
-        publicKey: r.publicKeys ? undefined : r.publicKey,
+        publicKey: r.publicKeys ? undefined : r.publicKey || undefined,
         publicKeys: r.publicKeys,
         multisigScript: r.multisigScript,
         taprootOutputKey: r.taprootOutputKey,

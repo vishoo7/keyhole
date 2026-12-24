@@ -5,7 +5,7 @@ import type { Risk } from '../lib/analysis';
 import type { HistoryItem } from '../lib/backends/types';
 import { formatBtc, pluralize } from '../lib/format';
 import { NETWORKS } from '../lib/networks';
-import type { Row } from '../lib/report';
+import { exposedKey, type Row } from '../lib/report';
 import { SCRIPT_TYPES } from '../lib/scriptTypes';
 import { getBackend, useScan } from '../state/scan';
 import { useSettings } from '../state/settings';
@@ -122,7 +122,7 @@ const AddressRow = memo(function AddressRow({ row: r, open, onToggle }: { row: R
   const network = useScan((s) => s.network);
   const def = SCRIPT_TYPES[r.scriptType];
   const explorer = NETWORKS[network].explorer;
-  const exposed = r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKeys ? r.publicKeys.join('\n') : r.publicKey;
+  const exposed = exposedKey(r);
   const link = r.hasAddressFormat ? `${explorer}/address/${r.address}` : null;
 
   return (
@@ -143,7 +143,7 @@ const AddressRow = memo(function AddressRow({ row: r, open, onToggle }: { row: R
         <RiskBadge risk={r.analysis.risk} />
         <span className="type-tag">
           {def.short}
-          <small className="mono">{r.path}</small>
+          {r.path && <small className="mono">{r.path}</small>}
         </span>
         <span className="row-addr">
           <MiddleTruncate className="mono" text={r.address} />
@@ -158,7 +158,7 @@ const AddressRow = memo(function AddressRow({ row: r, open, onToggle }: { row: R
         </span>
         <span className="row-actions">
           <CopyButton value={r.address} label={r.hasAddressFormat ? 'Copy address' : 'Copy script key'} />
-          {r.analysis.keyRevealed && (
+          {r.analysis.keyRevealed && exposed && (
             <CopyButton value={exposed} label={r.publicKeys ? 'Copy cosigner public keys' : 'Copy public key'} icon="key" />
           )}
           <Icon.chevron />
@@ -184,6 +184,7 @@ function RowDetail({
 }) {
   const [hist, setHist] = useState<HistoryItem[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const def = SCRIPT_TYPES[r.scriptType];
   useEffect(() => {
     const b = getBackend();
     if (!b) return;
@@ -220,13 +221,13 @@ function RowDetail({
             <dd className="mono">{r.multisigScript}</dd>
             <CopyButton value={r.multisigScript!} label="Copy multisig script" />
           </>
-        ) : (
+        ) : (r.scriptType === 'p2tr' ? r.taprootInternalKey : r.publicKey) ? (
           <>
             <dt>{r.scriptType === 'p2tr' ? 'Internal key' : 'Public key'}</dt>
             <dd className="mono">{r.scriptType === 'p2tr' ? r.taprootInternalKey : r.publicKey}</dd>
             <CopyButton value={r.scriptType === 'p2tr' ? r.taprootInternalKey! : r.publicKey} label="Copy public key" icon="key" />
           </>
-        )}
+        ) : null}
         {r.scriptType === 'p2tr' && (
           <>
             <dt>Output key (on-chain)</dt>
@@ -245,7 +246,9 @@ function RowDetail({
               ? `Yes — ${r.publicKeys ? 'all of them, ' : ''}revealed by ${pluralize(r.stats.spentTxoCount, 'spend')}`
               : r.publicKeys
                 ? 'No — only a hash of the multisig script is public'
-                : 'No — only its hash is public'}
+                : def.hashedScript
+                  ? 'No — only a hash of its script is public'
+                  : 'No — only its hash is public'}
         </dd>
         <span />
         <dt>Activity</dt>

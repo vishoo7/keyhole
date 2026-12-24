@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { NETWORKS } from '../lib/networks';
-import { templateOf } from '../lib/scanner';
+import { branchLabel } from '../lib/scanner';
 import { SCRIPT_TYPES } from '../lib/scriptTypes';
 import { duration } from '../lib/format';
 import { stopScan, useScan } from '../state/scan';
@@ -72,7 +72,7 @@ export function ScanProgress({ onReport }: { onReport: () => void }) {
         </div>
         <div className="progress-buttons no-print">
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShowPaths((v) => !v)}>
-            {showPaths ? 'Hide paths' : `Show ${list.length} paths`}
+            {showPaths ? 'Hide' : 'Show'} {list[0]?.addresses ? 'types' : 'paths'}
           </button>
           {active ? (
             <button type="button" className="btn btn-sm" onClick={stopScan}>
@@ -106,18 +106,18 @@ export function ScanProgress({ onReport }: { onReport: () => void }) {
       {showPaths && list.length > 0 && (
         <div className="branches">
           {list.map((b) => {
-            const pct = b.status === 'done' ? 1 : Math.min(1, b.unusedRun / gap);
+            const pct = b.status === 'done' ? 1 : Math.min(1, b.addresses ? b.next / b.addresses.length : b.unusedRun / gap);
             return (
               <div className="branch" key={b.id}>
                 <span className="branch-name">
                   <b>{SCRIPT_TYPES[b.spec.scriptType].short}</b>
-                  <span className="mono faint">{templateOf(b.spec.prefix)}</span>
+                  <span className="mono faint">{branchLabel(b)}</span>
                 </span>
                 <span className="num faint">
                   {b.used > 0 ? <span style={{ color: 'var(--text)' }}>{b.used} used · </span> : null}
                   {b.scanned}
                 </span>
-                <div className="bar" data-status={b.status} title={`${b.unusedRun}/${gap} unused in a row`}>
+                <div className="bar" data-status={b.status} title={b.addresses ? `${b.next} of ${b.addresses.length} checked` : `${b.unusedRun}/${gap} unused in a row`}>
                   <i style={{ transform: `scaleX(${b.status === 'queued' ? 0 : Math.max(0.02, pct)})` }} />
                 </div>
                 {b.error && <span className="branch-err">{b.error}</span>}

@@ -3,8 +3,8 @@ import { Toaster } from 'sonner';
 import NumberFlow from '@number-flow/react';
 import { NETWORKS } from './lib/networks';
 import { formatBtc } from './lib/format';
-import { analyzeAll, summarize, type ReportInput } from './lib/report';
-import { resetScan, useScan } from './state/scan';
+import { ADDRESS_SCOPE, analyzeAll, summarize, type ReportInput } from './lib/report';
+import { continueAddressCheck, resetScan, useScan } from './state/scan';
 import { useSettings } from './state/settings';
 import { XpubForm } from './components/XpubForm';
 import { ScanProgress } from './components/ScanProgress';
@@ -46,7 +46,7 @@ export function App() {
 
   const reportInput: ReportInput | null = useMemo(() => {
     const s = useScan.getState();
-    if (!xpub) return null;
+    if (s.phase === 'idle') return null;
     return {
       xpub,
       network: s.network,
@@ -60,11 +60,13 @@ export function App() {
       taprootExposed,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [xpub, rows, summary, branchList, taprootExposed, reportOpen]);
+  }, [xpub, rows, summary, branchList, taprootExposed, reportOpen, phase]);
 
   const started = phase !== 'idle';
   const finished = phase === 'done' || phase === 'stopped' || phase === 'error';
   const net = NETWORKS[network];
+  const pasted = started && !xpub;
+  const unfinished = branchList.some((b) => b.status !== 'done');
 
   return (
     <>
@@ -109,7 +111,8 @@ export function App() {
             <h1>Find coins sitting behind exposed public keys.</h1>
             <p>
               A large enough quantum computer could spend coins whose public key is visible on-chain. Paste your wallet's
-              extended public key to find those coins, and the reused addresses that could expose more.
+              extended public key to find those coins, and the reused addresses that could expose more. You can also
+              check single addresses.
             </p>
           </div>
         )}
@@ -162,6 +165,18 @@ export function App() {
                 <span className="stat-sub">of {formatBtc(summary.totalBalance, unit)} found</span>
               </div>
             </div>
+
+            {pasted && (
+              <div className="notice scope-note">
+                <Icon.alert />
+                <span>{ADDRESS_SCOPE}</span>
+                {finished && unfinished && (
+                  <button type="button" className="btn btn-sm" onClick={continueAddressCheck}>
+                    Continue
+                  </button>
+                )}
+              </div>
+            )}
 
             <Results rows={rows} />
 

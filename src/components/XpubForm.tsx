@@ -4,7 +4,9 @@ import { NETWORKS } from '../lib/networks';
 import { SCRIPT_TYPES } from '../lib/scriptTypes';
 import { describeOrigin } from '../lib/xpub';
 import { detectSecret, SECRET_LABEL, type SecretKind } from '../lib/secrets';
-import { startScan, useScan, validateXpub } from '../state/scan';
+import { addressesMatch, looksLikeAddresses } from '../lib/addresses';
+import { pluralize } from '../lib/format';
+import { startAddressCheck, startScan, useScan, validateInput } from '../state/scan';
 import { useSettings } from '../state/settings';
 import { NetworkSelect } from './SettingsDialog';
 import { Icon } from './ui';
@@ -28,9 +30,12 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
   const busy = phase === 'scanning' || phase === 'connecting';
   const net = NETWORKS[network];
 
-  const parsed = useMemo(() => (input.trim() ? validateXpub(input) : null), [input]);
+  const parsed = useMemo(() => (input.trim() ? validateInput(input) : null), [input]);
   const x = parsed?.xpub ?? null;
-  const mismatch = x ? (x.family === 'test') !== net.isTest : false;
+  const list = parsed?.addresses ?? null;
+  const family = x?.family ?? list?.family;
+  const mismatch = x ? (x.family === 'test') !== net.isTest : list ? !addressesMatch(list, net) : false;
+  const ready = (x || list) && !mismatch;
 
   const changeInput = (value: string) => {
     const secret = detectSecret(value);
@@ -41,25 +46,32 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
     }
     setInput(value);
     // Keep the warning while someone carries on typing words; drop it once a real key is in.
-    if (validateXpub(value).xpub) setBlocked(null);
+    const v = validateInput(value);
+    if (v.xpub || v.addresses) setBlocked(null);
   };
 
   const scan = () => {
     try {
-      startScan(input);
+      if (list) startAddressCheck(input);
+      else startScan(input);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
   };
 
   const submit = () => {
-    if (!x || mismatch || busy) return;
+    if (!ready || busy) return;
     // Real addresses get looked up on a third-party server: make the user acknowledge that first.
     if (network === 'mainnet') setConfirmOpen(true);
     else scan();
   };
 
-  const facts: { label?: string; value: string; mono?: boolean; title?: string }[] = x?.multisig
+  const facts: { label?: string; value: string; mono?: boolean; title?: string }[] = list
+    ? [
+        { value: `${pluralize(list.addresses.length, 'address', 'addresses')} · ${list.family === 'main' ? 'mainnet' : 'test network'}` },
+        { label: 'type', value: [...new Set(list.addresses.map((a) => SCRIPT_TYPES[a.scriptType].short))].join(' · ') },
+      ]
+    : x?.multisig
     ? [
         { value: `${x.prefix} · ${x.family === 'main' ? 'mainnet' : 'test network'}` },
         { label: 'type', value: `${SCRIPT_TYPES[x.multisig.scriptType].label}, ${x.multisig.sorted ? 'sortedmulti' : 'multi'}` },
@@ -106,8 +118,8 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
             id="xpub"
             className="xpub-input"
             type="text"
-            aria-label="Extended public key or descriptor"
-            placeholder="Paste an xpub, zpub or descriptor"
+            aria-label="Extended public key, descriptor or addresses"
+            placeholder="Paste an xpub, descriptor or address"
             value={input}
             spellCheck={false}
             autoComplete="off"
@@ -117,11 +129,21 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
             onChange={(e) => changeInput(e.target.value)}
             onPaste={(e) => {
               // Stop a secret before it ever lands in the field.
-              const secret = detectSecret(e.clipboardData.getData('text'));
+              const text = e.clipboardData.getData('text');
+              const secret = detectSecret(text);
               if (secret) {
                 e.preventDefault();
                 setInput('');
                 setBlocked(secret);
+                return;
+              }
+              // A one-line field drops line breaks, which would glue a list of addresses together.
+              if (/[\r\n]/.test(text.trim()) && looksLikeAddresses(text)) {
+                e.preventDefault();
+                const { selectionStart, selectionEnd } = e.currentTarget;
+                const before = input.slice(0, selectionStart ?? input.length).trim();
+                const after = input.slice(selectionEnd ?? input.length).trim();
+                changeInput([before, ...text.trim().split(/\s+/), after].filter(Boolean).join(' '));
               }
             }}
           />
@@ -130,8 +152,8 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
               <Icon.x />
             </button>
           )}
-          <button type="submit" className="btn btn-primary xpub-go" disabled={!x || mismatch || busy}>
-            <span>{busy ? 'Scanning…' : 'Scan'}</span>
+          <button type="submit" className="btn btn-primary xpub-go" disabled={!ready || busy}>
+            <span>{busy ? 'Scanning…' : list ? 'Check' : 'Scan'}</span>
             {!busy && <Icon.arrow />}
           </button>
         </div>
@@ -139,7 +161,7 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
         <div className="xpub-under">
           <div className="xpub-meta" aria-live="polite">
             {parsed?.error && !blocked && <span className="input-error">{parsed.error}</span>}
-            {x && !mismatch && (
+            {ready && (
               <span className="facts">
                 {facts.map((f) => (
                   <span key={f.value + (f.label ?? '')} title={f.title}>
@@ -149,11 +171,13 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
                 ))}
               </span>
             )}
-            {x && mismatch && (
+            {mismatch && (
               <span className="input-warn">
                 <Icon.alert />
-                {x.family === 'test' ? `This ${x.prefix} is a test-network key.` : `This ${x.prefix} is a mainnet key.`}
-                {x.family === 'test' ? (
+                {list
+                  ? `${list.addresses.length === 1 ? 'This is a' : 'These are'} ${family === 'main' ? 'mainnet' : list.testPrefix === 'bcrt' ? 'regtest' : 'test-network'} ${list.addresses.length === 1 ? 'address' : 'addresses'}.`
+                  : `This ${x!.prefix} is a ${family === 'test' ? 'test-network' : 'mainnet'} key.`}
+                {family === 'test' ? (
                   <NetworkSelect value={network} onChange={(n) => setSettings({ network: n })} />
                 ) : (
                   <button type="button" className="btn btn-sm" onClick={() => setSettings({ network: 'mainnet' })}>
@@ -213,6 +237,7 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
 
       <PrivacyDialog
         open={confirmOpen}
+        addressCount={list?.addresses.length}
         onOpenChange={setConfirmOpen}
         onConfirm={() => {
           setConfirmOpen(false);

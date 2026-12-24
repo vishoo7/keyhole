@@ -1,8 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { formatBtc, duration, pluralize } from '../lib/format';
 import { NETWORKS } from '../lib/networks';
-import { download, toCSV, toJSON, toMarkdown, verdict, type ReportInput } from '../lib/report';
-import { templateOf } from '../lib/scanner';
+import { ADDRESS_SCOPE, download, exposedKey, toCSV, toJSON, toMarkdown, verdict, type ReportInput } from '../lib/report';
+import { branchLabel } from '../lib/scanner';
 import { SCRIPT_TYPES } from '../lib/scriptTypes';
 import { CopyButton, Icon, MiddleTruncate, RiskBadge } from './ui';
 
@@ -19,10 +19,10 @@ export function ReportDialog({
 }) {
   if (!input) return null;
   const s = input.summary;
-  const v = verdict(s);
+  const v = verdict(s, !input.xpub);
   const flagged = input.rows.filter((r) => r.analysis.risk !== 'clean');
   const stamp = new Date(input.finishedAt ?? Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const base = `keyhole-report-${input.xpub.fingerprint}-${stamp}`;
+  const base = `keyhole-report-${input.xpub?.fingerprint ?? 'addresses'}-${stamp}`;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -33,15 +33,19 @@ export function ReportDialog({
             <div>
               <Dialog.Title className="dialog-title">Scan report</Dialog.Title>
               <Dialog.Description className="dialog-desc meta-line">
-                <span>
-                  {input.xpub.prefix} · {input.xpub.multisig ? 'wallet id' : 'fingerprint'}{' '}
-                  <span className="mono">{input.xpub.fingerprint}</span>
-                </span>
+                {input.xpub ? (
+                  <span>
+                    {input.xpub.prefix} · {input.xpub.multisig ? 'wallet id' : 'fingerprint'}{' '}
+                    <span className="mono">{input.xpub.fingerprint}</span>
+                  </span>
+                ) : (
+                  <span>Pasted addresses</span>
+                )}
                 <span>{NETWORKS[input.network].label}</span>
                 <span>{input.backendLabel}</span>
-                <span>gap {input.gap}</span>
+                {input.xpub && <span>gap {input.gap}</span>}
                 <span>
-                  {s.scanned.toLocaleString('en-US')} addresses in {duration(input.elapsedMs)}
+                  {pluralize(s.scanned, 'address', 'addresses')} in {duration(input.elapsedMs)}
                 </span>
               </Dialog.Description>
             </div>
@@ -55,6 +59,7 @@ export function ReportDialog({
               <h3>{v.title}</h3>
               <p>{v.body}</p>
             </div>
+            {!input.xpub && <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>{ADDRESS_SCOPE}</p>}
 
             <div className="report-grid">
               <div>
@@ -96,7 +101,7 @@ export function ReportDialog({
                   <thead>
                     <tr>
                       <th>Status</th>
-                      <th>Type · path</th>
+                      <th>{input.xpub ? 'Type · path' : 'Type'}</th>
                       <th>Address</th>
                       <th className="r">Received</th>
                       <th className="r">Balance</th>
@@ -118,9 +123,9 @@ export function ReportDialog({
                         <td className="r">{r.stats.fundedTxoCount}×</td>
                         <td className="r mono">{formatBtc(r.stats.balance, unit)}</td>
                         <td className="r">
-                          {r.analysis.keyRevealed && (
+                          {r.analysis.keyRevealed && exposedKey(r) && (
                             <CopyButton
-                              value={r.scriptType === 'p2tr' ? r.taprootOutputKey! : r.publicKeys ? r.publicKeys.join('\n') : r.publicKey}
+                              value={exposedKey(r)}
                               label={r.publicKeys ? 'Copy cosigner public keys' : 'Copy public key'}
                               icon="key"
                             />
@@ -170,11 +175,11 @@ export function ReportDialog({
             )}
 
             <div>
-              <h4 className="report-h">Paths scanned</h4>
+              <h4 className="report-h">{input.xpub ? 'Paths scanned' : 'Addresses checked'}</h4>
               <div className="meta-line">
                 {input.branches.map((b) => (
                   <span key={b.id}>
-                    {SCRIPT_TYPES[b.spec.scriptType].short} <span className="mono">{templateOf(b.spec.prefix)}</span>{' '}
+                    {SCRIPT_TYPES[b.spec.scriptType].short} <span className="mono">{branchLabel(b)}</span>{' '}
                     {b.scanned}
                     {b.used ? ` (${b.used} used)` : ''}
                     {b.status === 'error' ? ' · failed' : b.status === 'stopped' ? ' · stopped' : ''}

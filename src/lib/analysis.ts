@@ -72,6 +72,9 @@ export function analyze(a: DerivedAddress, s: AddressStats, opts: AnalysisOption
   if (def.multisig) {
     headline = forMultisig(headline);
     detail = forMultisig(detail);
+  } else if (def.hashedScript) {
+    headline = reword(headline, HASHED_SCRIPT_WORDING);
+    detail = reword(detail, HASHED_SCRIPT_WORDING);
   }
   return { reused, keyRevealed, revealedBy, risk, headline, detail };
 }
@@ -86,9 +89,22 @@ const MULTISIG_WORDING: [string, string][] = [
   ['Its public key is on-chain but nothing is left behind it.', 'Its cosigners’ public keys are on-chain but nothing is left behind them.'],
 ];
 
-function forMultisig(text: string): string {
-  for (const [from, to] of MULTISIG_WORDING) text = text.replace(from, to);
+/** A pasted 3… or long bc1q… address may be one key, multisig or another script; only a spend shows which. */
+const HASHED_SCRIPT_WORDING: [string, string][] = [
+  ['Funds behind a revealed public key', 'Funds behind revealed keys'],
+  ['key public', 'keys public'],
+  ['which published its public key', 'which normally publishes every public key behind it'],
+  ['Its public key is not on-chain yet, but the first spend reveals it.', 'The public keys behind it are not on-chain yet, but the first spend normally reveals them.'],
+  ['so its public key is on-chain', 'so the public keys behind it are normally on-chain'],
+  ['the public key is still hidden behind a hash', 'the public keys behind it are still hidden behind a hash'],
+  ['Its public key is on-chain but nothing is left behind it.', 'The public keys behind it are normally on-chain, but no coins are left.'],
+];
+
+function reword(text: string, wording: [string, string][]): string {
+  for (const [from, to] of wording) text = text.replace(from, to);
   return text;
 }
+
+const forMultisig = (text: string) => reword(text, MULTISIG_WORDING);
 
 export const RISK_ORDER: Record<Risk, number> = { danger: 0, latent: 1, reused: 2, clean: 3 };

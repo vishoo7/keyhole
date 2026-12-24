@@ -24,6 +24,8 @@ export interface BranchState {
   lastUsed: number;
   status: BranchStatus;
   error?: string;
+  /** pasted addresses of one type: checked once each, with no derivation and no gap limit */
+  addresses?: DerivedAddress[];
 }
 
 export interface FoundAddress extends DerivedAddress {
@@ -60,6 +62,23 @@ export function newBranch(spec: BranchSpec): BranchState {
   };
 }
 
+/** One branch per script type, in the order the types first appear. */
+export function addressBranches(addresses: DerivedAddress[]): BranchState[] {
+  const byType = new Map<ScriptType, DerivedAddress[]>();
+  for (const a of addresses) byType.set(a.scriptType, [...(byType.get(a.scriptType) ?? []), a]);
+  return [...byType].map(([scriptType, list]) => ({
+    ...newBranch({ scriptType, prefix: [] }),
+    id: `${scriptType}|pasted`,
+    addresses: list,
+  }));
+}
+
+/** What a branch covers, for people: a path such as 0/*, or "pasted" for a list of addresses. */
+export const branchLabel = (b: BranchState) => (b.addresses ? 'pasted' : templateOf(b.spec.prefix));
+
+/** How many more addresses to look up before the branch is done, as far as is known now. */
+const remaining = (b: BranchState, gap: number) => (b.addresses ? b.addresses.length - b.next : gap - b.unusedRun);
+
 export interface ScanHooks {
   onAddress(a: FoundAddress): void;
   onBranch(b: BranchState): void;
@@ -69,14 +88,15 @@ export interface ScanHooks {
 const BATCH = 10;
 
 /**
- * Walks each branch until `gap` consecutive unused addresses are seen.
+ * Walks each branch until `gap` consecutive unused addresses are seen, or to the end of a pasted list.
  * Branches run concurrently; the backend's own limiter bounds request concurrency.
  * Branch state is mutated in place and reported through hooks, so a stopped
  * scan can be resumed (or the gap raised) without rescanning.
  */
 export async function scanBranches(
   branches: BranchState[],
-  deriver: Deriver,
+  /** may be null when every branch is a list of pasted addresses */
+  deriver: Deriver | null,
   backend: Backend,
   gap: number,
   hooks: ScanHooks,
@@ -84,7 +104,7 @@ export async function scanBranches(
 ): Promise<void> {
   await Promise.all(
     branches.map(async (b) => {
-      if (b.unusedRun >= gap) {
+      if (remaining(b, gap) <= 0) {
         b.status = 'done';
         hooks.onBranch(b);
         return;
@@ -93,13 +113,13 @@ export async function scanBranches(
       b.error = undefined;
       hooks.onBranch(b);
       try {
-        while (b.unusedRun < gap) {
+        while (remaining(b, gap) > 0) {
           if (signal.aborted) throw signal.reason;
-          const size = Math.min(BATCH, gap - b.unusedRun);
+          const size = Math.min(BATCH, remaining(b, gap));
           const start = b.next;
-          const derived = Array.from({ length: size }, (_, k) =>
-            deriver.derive(b.spec.scriptType, b.spec.prefix, start + k),
-          );
+          const derived = b.addresses
+            ? b.addresses.slice(start, start + size)
+            : Array.from({ length: size }, (_, k) => deriver!.derive(b.spec.scriptType, b.spec.prefix, start + k));
           const results = await Promise.all(
             derived.map((d) =>
               backend.stats(d, signal).then((s) => {

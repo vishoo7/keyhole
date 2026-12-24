@@ -3,12 +3,14 @@ import { toast } from 'sonner';
 import { Deriver } from '../lib/derive';
 import { NETWORKS, type NetworkId } from '../lib/networks';
 import { parseXpub, type ParsedXpub } from '../lib/xpub';
+import { addressesMatch, looksLikeAddresses, parseAddresses, type ParsedAddresses } from '../lib/addresses';
 import type { Backend } from '../lib/backends/types';
 import { EsploraBackend } from '../lib/backends/esplora';
 import { ElectrumBackend } from '../lib/backends/electrum';
 import { checkServer } from '../lib/backends/check';
 import { isAbort } from '../lib/backends/limiter';
 import {
+  addressBranches,
   branchId,
   newBranch,
   parseTemplate,
@@ -25,6 +27,7 @@ export type Phase = 'idle' | 'connecting' | 'scanning' | 'done' | 'stopped' | 'e
 export interface ScanState {
   phase: Phase;
   error: string | null;
+  /** null when pasted addresses are being checked */
   xpub: ParsedXpub | null;
   network: NetworkId;
   backendLabel: string;
@@ -154,7 +157,7 @@ async function run(branchIds: string[]) {
     // live branch objects: the scanner mutates these; the flusher copies them into the store
     const live = branchIds.map((id) => ({ ...useScan.getState().branches[id] }));
     const { hooks, flushNow } = makeFlusher(isCurrent);
-    await scanBranches(live, deriver!, backend, useScan.getState().gap, hooks, signal);
+    await scanBranches(live, deriver, backend, useScan.getState().gap, hooks, signal);
     flushNow();
     if (!isCurrent()) return;
 
@@ -173,7 +176,9 @@ async function run(branchIds: string[]) {
       finishedAt: now,
       reportOpen: true,
       error: failed.length
-        ? `${failed.length} path${failed.length > 1 ? 's' : ''} failed: ${failed[0].error}. Continue the scan to retry.`
+        ? after.xpub
+          ? `${failed.length} path${failed.length > 1 ? 's' : ''} failed: ${failed[0].error}. Continue the scan to retry.`
+          : `Some addresses could not be checked: ${failed[0].error}. Continue to retry them.`
         : null,
     });
   } catch (e) {
@@ -191,12 +196,45 @@ async function run(branchIds: string[]) {
   }
 }
 
-export function validateXpub(input: string): { xpub: ParsedXpub | null; error: string | null } {
+export interface ValidatedInput {
+  xpub: ParsedXpub | null;
+  addresses: ParsedAddresses | null;
+  error: string | null;
+}
+
+/** Reads what was pasted: a key or descriptor, or one or more addresses. */
+export function validateInput(input: string): ValidatedInput {
   try {
-    return { xpub: parseXpub(input), error: null };
+    return looksLikeAddresses(input)
+      ? { xpub: null, addresses: parseAddresses(input), error: null }
+      : { xpub: parseXpub(input), addresses: null, error: null };
   } catch (e) {
-    return { xpub: null, error: e instanceof Error ? e.message : String(e) };
+    return { xpub: null, addresses: null, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/** Checks pasted addresses, once each. */
+export function startAddressCheck(input: string) {
+  const { network } = useSettings.getState();
+  const parsed = parseAddresses(input);
+  if (!addressesMatch(parsed, NETWORKS[network])) {
+    throw new Error(`These addresses are not on ${NETWORKS[network].label}. Switch the network in settings.`);
+  }
+  abort?.abort();
+  deriver = null;
+  const list = addressBranches(parsed.addresses);
+  const order = list.map((b) => b.id);
+  useScan.setState({ ...initial, network, branches: Object.fromEntries(list.map((b) => [b.id, b])), branchOrder: order });
+  void run(order);
+}
+
+/** Resumes an address check that was stopped or failed; addresses already checked are skipped. */
+export function continueAddressCheck() {
+  const s = useScan.getState();
+  const toRun = s.branchOrder.filter((id) => s.branches[id].status !== 'done');
+  if (s.xpub || toRun.length === 0) return;
+  useScan.setState({ reportOpen: false });
+  void run(toRun);
 }
 
 export function startScan(input: string) {
