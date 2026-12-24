@@ -1573,6 +1573,24 @@ a {
   height: 34px;
   padding: 0 14px;
 }
+.saved-servers {
+  display: grid;
+  gap: 6px;
+}
+.saved-servers-head,
+.saved-server {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.saved-server .btn {
+  min-width: 76px;
+}
+.saved-server .btn[data-confirming] {
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
 .connection-test {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

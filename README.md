@@ -176,6 +176,9 @@ computer instead (see [Run it yourself](#run-it-yourself)).
    port-50001 electrs server won't answer.
 
 **Test connection** in Settings checks the server and its network without looking up any address.
+**Save this server** keeps an address, such as your node's `.onion`, so you can switch between servers.
+Saved servers stay in this browser's local storage, unencrypted, and are never sent anywhere. **Reset to
+defaults** keeps them; use **Remove** to delete one.
 
 If the scan fails at once with "Tor proxy 127.0.0.1:9050", Tor isn't running, or you're using Tor
 Browser without `KEYHOLE_TOR_PROXY=127.0.0.1:9150`. Connections over Tor take a few seconds to

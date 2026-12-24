@@ -15,6 +15,8 @@ export interface Settings {
   backend: BackendKind;
   esploraUrl: Record<NetworkId, string>;
   electrum: Record<NetworkId, ElectrumSetting>;
+  /** servers the user chose to keep; stored in this browser only */
+  savedElectrum: Record<NetworkId, ElectrumSetting[]>;
   gap: number;
   concurrency: number;
   scriptTypes: ScriptType[];
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
       return [n, { server: p?.server ?? '', tls: p?.tls ?? true }];
     }),
   ) as Record<NetworkId, ElectrumSetting>,
+  savedElectrum: Object.fromEntries(ids.map((n) => [n, []])) as unknown as Record<NetworkId, ElectrumSetting[]>,
   gap: 10,
   concurrency: 2,
   scriptTypes: ['p2wpkh', 'p2tr', 'p2sh-p2wpkh', 'p2pkh', 'p2pk'],
@@ -55,7 +58,8 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       set: (patch) => set(patch),
-      reset: () => set(DEFAULT_SETTINGS),
+      // saved servers have their own remove buttons, and an .onion address is hard to get back
+      reset: () => set((s) => ({ ...DEFAULT_SETTINGS, savedElectrum: s.savedElectrum })),
     }),
     {
       name: 'reuse-scanner.settings',
@@ -67,6 +71,7 @@ export const useSettings = create<SettingsStore>()(
           ...p,
           esploraUrl: { ...current.esploraUrl, ...p.esploraUrl },
           electrum: { ...current.electrum, ...p.electrum },
+          savedElectrum: { ...current.savedElectrum, ...p.savedElectrum },
         };
       },
     },

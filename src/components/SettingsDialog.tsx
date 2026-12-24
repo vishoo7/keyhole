@@ -6,6 +6,8 @@ import { SCRIPT_ORDER, SCRIPT_TYPES } from '../lib/scriptTypes';
 import { clampGap, MAX_GAP, useSettings } from '../state/settings';
 import { makeBackend, useScan } from '../state/scan';
 import { testServer } from '../lib/backends/check';
+import type { ElectrumTarget } from '../lib/backends/electrum';
+import { addServer, removeServer, serverKey, serverTitle } from '../lib/savedServers';
 import { Check, Icon, Toggle } from './ui';
 
 export function NetworkSelect({ value, onChange }: { value: NetworkId; onChange: (n: NetworkId) => void }) {
@@ -127,6 +129,26 @@ function Preset({ on, title, sub, onClick }: { on: boolean; title: string; sub: 
   );
 }
 
+/** A server the user saved. Removing takes a second click, since an .onion address is hard to get back. */
+function SavedServer({ target, on, onPick, onRemove }: { target: ElectrumTarget; on: boolean; onPick: () => void; onRemove: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="saved-server">
+      <Preset on={on} title={serverTitle(target.server)} sub={target.server} onClick={onPick} />
+      <button
+        type="button"
+        className="btn btn-sm"
+        aria-label={`${confirming ? 'Confirm removing' : 'Remove'} ${target.server}`}
+        data-confirming={confirming || undefined}
+        onClick={() => (confirming ? onRemove() : setConfirming(true))}
+        onBlur={() => setConfirming(false)}
+      >
+        {confirming ? 'Confirm' : 'Remove'}
+      </button>
+    </div>
+  );
+}
+
 type TestState = { kind: 'idle' | 'testing' | 'ok' | 'error'; text?: string };
 
 /** Checks the selected server without looking up any address. Remount it (key) when the server changes. */
@@ -177,6 +199,11 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const electrum = st.electrum[st.network];
   const setElectrum = (patch: Partial<typeof electrum>) =>
     st.set({ electrum: { ...st.electrum, [st.network]: { ...electrum, ...patch } } });
+
+  const saved = st.savedElectrum[st.network];
+  const setSaved = (list: ElectrumTarget[]) => st.set({ savedElectrum: { ...st.savedElectrum, [st.network]: list } });
+  const currentKey = serverKey(electrum);
+  const isSaved = currentKey !== null && saved.some((s) => serverKey(s) === currentKey);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -268,6 +295,28 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                       >
                         TLS
                       </Check>
+                    </div>
+                    <div className="saved-servers">
+                      <div className="saved-servers-head">
+                        <span className="field-hint">Your servers, saved only in this browser</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={currentKey === null || isSaved}
+                          onClick={() => setSaved(addServer(saved, electrum))}
+                        >
+                          {isSaved ? 'Saved' : 'Save this server'}
+                        </button>
+                      </div>
+                      {saved.map((s) => (
+                        <SavedServer
+                          key={serverKey(s) ?? s.server}
+                          target={s}
+                          on={serverKey(s) === currentKey}
+                          onPick={() => setElectrum(s)}
+                          onRemove={() => setSaved(removeServer(saved, s))}
+                        />
+                      ))}
                     </div>
                     <PresetGrid>
                       {electrumPresetsFor(net).map((p) => (
