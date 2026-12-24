@@ -44,7 +44,7 @@ function isWif(token: string): boolean {
  * xprv / yprv / zprv / tprv / uprv / vprv and multisig variants, also while still being typed.
  * Only at the start of a token: "…xprv…" can occur by chance inside a real xpub.
  */
-const XPRV = /(^|[\s(\],])[xyztuvYZUV]prv[1-9A-HJ-NP-Za-km-z]{4,}/;
+const XPRV = /(^|[\s(\[\]{},'":=])[xyztuvYZUV]prv[1-9A-HJ-NP-Za-km-z]{4,}/;
 
 export function detectSecret(text: string): SecretKind | null {
   const input = text.trim();

@@ -55,6 +55,14 @@ describe('detectSecret catches secrets', () => {
     expect(detectSecret('xprv9s21')).toBe('xprv');
     expect(detectSecret('zprvAWgY')).toBe('xprv');
   });
+
+  it('extended private keys inside wallet exports: after quotes, colons and equals signs', () => {
+    const k = acct.privateExtendedKey;
+    expect(detectSecret(`{"xprv": "${k}"}`)).toBe('xprv');
+    expect(detectSecret(`'${k}'`)).toBe('xprv');
+    expect(detectSecret(`73C5DA0A:${k}`)).toBe('xprv');
+    expect(detectSecret(`master_key=${k}`)).toBe('xprv');
+  });
 });
 
 describe('detectSecret leaves public data alone', () => {
