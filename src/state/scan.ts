@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
 import { Deriver } from '../lib/derive';
-import { NETWORKS, networkForGenesis, type NetworkId } from '../lib/networks';
+import { NETWORKS, type NetworkId } from '../lib/networks';
 import { parseXpub, type ParsedXpub } from '../lib/xpub';
 import type { Backend } from '../lib/backends/types';
 import { EsploraBackend } from '../lib/backends/esplora';
 import { ElectrumBackend } from '../lib/backends/electrum';
+import { checkServer } from '../lib/backends/check';
 import { isAbort } from '../lib/backends/limiter';
 import {
   branchId,
@@ -72,11 +73,9 @@ let abort: AbortController | null = null;
 let backend: Backend | null = null;
 let deriver: Deriver | null = null;
 
-function makeBackend(s: Settings, network: NetworkId): Backend {
+export function makeBackend(s: Settings, network: NetworkId, onThrottle: () => void): Backend {
   if (s.backend === 'electrum') return new ElectrumBackend(s.electrum[network], s.concurrency);
-  return new EsploraBackend(s.esploraUrl[network], s.concurrency, () =>
-    useScan.setState({ throttledAt: Date.now() }),
-  );
+  return new EsploraBackend(s.esploraUrl[network], s.concurrency, onThrottle);
 }
 
 function specsFor(types: ScriptType[], templates: string[]): BranchSpec[] {
@@ -146,18 +145,10 @@ async function run(branchIds: string[]) {
 
   try {
     backend?.close();
-    backend = makeBackend(settings, st.network);
+    backend = makeBackend(settings, st.network, () => useScan.setState({ throttledAt: Date.now() }));
     useScan.setState({ backendLabel: backend.label, backendKind: backend.kind });
-    const tip = await backend.init(signal);
-    const genesis = await backend.genesis(signal);
+    const { tip } = await checkServer(backend, st.network, signal);
     if (!isCurrent()) return;
-    const expected = NETWORKS[st.network];
-    if (genesis && genesis !== expected.genesis) {
-      const other = networkForGenesis(genesis);
-      throw new Error(
-        `${backend.label} is a ${other ? other.label : 'different-network'} server, but the scan is set to ${expected.label}. Pick a ${expected.label} server in settings.`,
-      );
-    }
     useScan.setState({ tip, phase: 'scanning', runs: useScan.getState().runs + 1 });
 
     // live branch objects: the scanner mutates these; the flusher copies them into the store

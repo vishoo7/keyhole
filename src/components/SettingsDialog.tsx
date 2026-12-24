@@ -1,10 +1,11 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Select } from '@base-ui/react/select';
 import { electrumPresetsFor, HAS_ELECTRUM_BRIDGE, NETWORKS, NETWORK_ORDER, type NetworkId } from '../lib/networks';
 import { SCRIPT_ORDER, SCRIPT_TYPES } from '../lib/scriptTypes';
 import { clampGap, MAX_GAP, useSettings } from '../state/settings';
-import { useScan } from '../state/scan';
+import { makeBackend, useScan } from '../state/scan';
+import { testServer } from '../lib/backends/check';
 import { Check, Icon, Toggle } from './ui';
 
 export function NetworkSelect({ value, onChange }: { value: NetworkId; onChange: (n: NetworkId) => void }) {
@@ -126,6 +127,47 @@ function Preset({ on, title, sub, onClick }: { on: boolean; title: string; sub: 
   );
 }
 
+type TestState = { kind: 'idle' | 'testing' | 'ok' | 'error'; text?: string };
+
+/** Checks the selected server without looking up any address. Remount it (key) when the server changes. */
+function ConnectionTest() {
+  const [state, setState] = useState<TestState>({ kind: 'idle' });
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+
+  const test = async () => {
+    const controller = new AbortController();
+    running.current = controller;
+    setState({ kind: 'testing' });
+    let next: TestState;
+    try {
+      const s = useSettings.getState();
+      const r = await testServer(makeBackend(s, s.network, () => {}), s.network, controller.signal);
+      const height = `block ${r.tip.toLocaleString('en-US')}`;
+      next = {
+        kind: 'ok',
+        text: r.networkVerified
+          ? `Connected · ${NETWORKS[s.network].label} · ${height}`
+          : `Connected · ${height}. The server didn’t say which network it is on.`,
+      };
+    } catch (e) {
+      next = { kind: 'error', text: e instanceof Error ? e.message : String(e) };
+    }
+    if (!controller.signal.aborted) setState(next);
+  };
+
+  return (
+    <div className="connection-test">
+      <button type="button" className="btn" onClick={test} disabled={state.kind === 'testing'}>
+        Test connection
+      </button>
+      <p className="connection-status" data-kind={state.kind} role="status">
+        {state.kind === 'testing' ? 'Connecting…' : state.text}
+      </p>
+    </div>
+  );
+}
+
 export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const st = useSettings();
   const scanning = useScan((s) => s.phase === 'scanning' || s.phase === 'connecting');
@@ -240,6 +282,9 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     </PresetGrid>
                   </>
                 )}
+                <ConnectionTest
+                  key={JSON.stringify([st.network, st.backend, st.backend === 'esplora' ? st.esploraUrl[st.network] : electrum])}
+                />
               </Field>
             </Group>
 

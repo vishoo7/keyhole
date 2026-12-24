@@ -1573,6 +1573,25 @@ a {
   height: 34px;
   padding: 0 14px;
 }
+.connection-test {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.connection-status {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.connection-status[data-kind='ok'] {
+  color: var(--ok);
+}
+.connection-status[data-kind='error'] {
+  color: var(--danger);
+}
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
